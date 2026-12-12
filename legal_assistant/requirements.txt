@@ -1,0 +1,11 @@
+torch
+transformers>=5.0
+numpy
+scipy
+scikit-learn
+huggingface_hub
+gradio>=6.0
+requests
+pypdf
+python-docx
+anthropic
