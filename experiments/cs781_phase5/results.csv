@@ -1,0 +1,5 @@
+run,run_id,backbone,method,layers,params_total,params_trainable,trainable_pct,model_mb_fp16,ckpt_mb,dev_macro,dev_macro_crossfit,dev_micro,dev_subset,f1_rare,f1_frequent,threshold,best_epoch,train_minutes,peak_train_gb,test_docs_per_s,peak_infer_gb,pooling,chunks,loss,codabench_macro
+E1_prefix_lm_full_v1,E1,prefix_lm,full,10,54391204,54391204,100.0,108.8,217.6,0.4087,0.3918,0.5011,0.0494,0.3288,0.5064,per_label,4,139.9,5.86,69.0,1.35,meanmax,4/8x512,bce,
+E2_mha_lorma_v1,E2,mha,lorma,10,59183524,483940,0.818,118.4,1.9,0.3878,0.3711,0.4764,0.0358,0.2984,0.4943,per_label+top1,8,190.7,4.7,57.7,0.89,meanmax,4/8x512,bce,
+E3_mla_partial_v1,E3,mla,partial,10,56235684,15014052,26.698,112.5,60.1,0.4106,0.3955,0.5017,0.0463,0.3244,0.5126,per_label,5,84.2,2.84,61.34,1.01,meanmax,4/8x512,bce,
+E4_encdec_kd_v1,E4,encdec,kd,6,42885028,42885028,100.0,85.8,171.5,0.362,0.3614,0.4703,0.0321,0.2589,0.4833,global,5,102.6,3.97,86.88,1.18,meanmax,4/8x512,bce,

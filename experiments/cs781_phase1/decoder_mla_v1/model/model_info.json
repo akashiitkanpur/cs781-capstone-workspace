@@ -1,0 +1,23 @@
+{
+  "run_name": "decoder_mla_v1",
+  "architecture": "decoder-only Transformer with multi-head latent attention (MLA, decoupled RoPE, RMSNorm, SwiGLU, tied embeddings)",
+  "config": {
+    "vocab_size": 32768,
+    "d_model": 576,
+    "n_layer": 10,
+    "n_head": 9,
+    "ffn_hidden": 1536,
+    "max_len": 1024,
+    "dropout": 0.0,
+    "kv_latent_dim": 128,
+    "rope_dim": 32
+  },
+  "parameters": 56120384,
+  "best_step": 6103,
+  "val_loss": 2.567637161053698,
+  "val_perplexity": 13.034988446670535,
+  "train_tokens": 200000000,
+  "context_length": 1024,
+  "tokenizer_vocab_size": 32768,
+  "quick_test": false
+}

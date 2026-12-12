@@ -1,0 +1,22 @@
+{
+  "run_name": "encdec_v1",
+  "architecture": "encoder-decoder Transformer: 6-layer bidirectional encoder + 6-layer causal decoder with cross-attention (MHA, RMSNorm, RoPE, SwiGLU, embedding shared by encoder, decoder and output)",
+  "config": {
+    "vocab_size": 32768,
+    "d_model": 576,
+    "n_enc_layer": 6,
+    "n_dec_layer": 6,
+    "n_head": 9,
+    "ffn_hidden": 1536,
+    "max_len": 1024,
+    "dropout": 0.0
+  },
+  "parameters": 74631168,
+  "best_step": 6103,
+  "val_loss": 2.8627107409532413,
+  "val_perplexity": 17.50892482542854,
+  "train_tokens": 200000000,
+  "context_length": 1024,
+  "tokenizer_vocab_size": 32768,
+  "quick_test": false
+}

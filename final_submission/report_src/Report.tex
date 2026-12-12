@@ -1,0 +1,418 @@
+\documentclass[11pt, oneside]{article}
+\usepackage[margin=1in]{geometry}
+\geometry{letterpaper}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[numbers]{natbib}
+\usepackage{graphicx}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{setspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+\captionsetup{font=small,skip=3pt}
+\graphicspath{{figures/}{./}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+% ============================================================
+% TITLE BLOCK --- students must keep this format
+% ============================================================
+\title{CS781 Capstone Project:\\
+In-House Legal Intelligence System}
+\author{
+    Akash Kumar  \\
+    261110008 \\
+    {\tt akashk26@iitk.ac.in}\\
+    Indian Institute of Technology Kanpur (IIT Kanpur)
+}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Law firms cannot send confidential case files to external APIs, so we built a self-hosted legal NLP pipeline from the official CS781 data on one Colab T4. In Phase~1 we pretrained four 54--75M-parameter Transformers (MHA decoder, MLA decoder, GQA prefix-LM, encoder--decoder) with our own BPE on 200M legal tokens. Every later phase starts from these checkpoints and compares full fine-tuning, LoRA, LoRMA+, IA$^3$, Houlsby adapters, partial fine-tuning and distillation. Our best official scores are BERTScore 0.836 (P1), strict F1 0.500 (P2), 0.446 (P3), 0.743 (P4), 0.394 (P5), BERTScore 0.843 (P6) and F1@7 0.304 (P7). The winning submission used the MHA decoder in five of seven phases. The backbone mattered more than the adaptation technique, and inference-time choices (Viterbi decoding, repetition control, BM25 fusion) moved scores as much as training did.
+\end{abstract}
+% ============================================================
+\section{Competition Result}
+% ============================================================
+\noindent
+\textbf{Codabench username:} a\_261110008
+\hfill
+\textbf{Roll number:} 261110008
+\medskip
+\begin{table}[H]
+\centering
+\small
+\caption{Official phase scores and ranks (best valid submission per phase). Rank = position of our best entry on the public leaderboard; ``entries'' = number of participants on that leaderboard.}
+\label{tab:leaderboard}
+\begin{tabular}{clccc}
+\toprule
+Phase & Task & Primary metric (value) & Rank / entries & Valid submissions \\
+\midrule
+1 & Legal LM Pretraining & BERTScore F1 \textbf{0.8355} & 29 / 141 & 4 \\
+2 & Legal NER & Strict Macro-F1 \textbf{0.4997} & 80 / 131 & 6 (+1 identical re-upload) \\
+3 & Rhetorical role prediction & Macro-F1 \textbf{0.4460} & 98 / 129 & 5 \\
+4 & Court judgment prediction & Macro-F1 \textbf{0.7431} & 54 / 130 & 5 \\
+5 & Legal statute identification & Macro-F1 \textbf{0.3938} & 45 / 129 & 4 \\
+6 & Abstractive summarization & BERTScore F1 \textbf{0.8430} & 53 / 124 & 6 \\
+7 & Prior Case Retrieval (PCR) & Micro-F1@7 \textbf{0.3036} & 101 / 130 & 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent
+\textbf{Total valid Codabench submissions across all phases:} 38 distinct
+\quad
+\textbf{Date ranks were recorded:} 8 November 2026 (P7: 9 November 2026, final)
+\medskip
+
+Of 41 uploads, 39 were scored (one was canceled and one R2 dense-only upload returned no score; its re-upload scored 0.2747), and two byte-identical Phase-2 uploads count once. Every phase thus has at least 4 distinct valid submissions, meeting the per-phase minimum. Uploads were matched to runs by SHA-256 hash (\texttt{codabench\_submissions.csv}).
+
+\noindent\textbf{Code:} \url{https://github.com/akashiitkanpur/cs781-capstone}
+% ============================================================
+\section{Introduction and Problem Description}
+% ============================================================
+Law firms and courts handle documents that cannot leave their own infrastructure. A useful legal assistant must therefore be small enough to train and serve on a single commodity GPU, and it must learn the language of Indian judgments from in-house text alone. The capstone simulates this setting. We first pretrain a compact legal language model, and then reuse that one foundation for six downstream tasks that a firm would actually run.
+
+\textbf{Tasks.} In \textbf{P1} the model continues a 512-word prompt with 128 words, scored by BERTScore F1~\cite{zhang2020bertscore} (ROUGE-L~\cite{lin2004rouge} and BLEU-4~\cite{papineni2002bleu} secondary). \textbf{P2} returns character spans of 12 entity types (APP, RESP, A/R.COUNSEL, JUDGE, WIT, AUTH, COURT, STAT, PREC, DATE, CASENO) under strict Macro-F1, where both offsets and the label must match exactly. \textbf{P3} assigns one of 13 rhetorical roles to every sentence of a Corporate-Law (CL) or IT judgment, and \textbf{P4} predicts the binary outcome of a whole case; both are scored by Macro-F1. \textbf{P5} predicts the set of applicable statutes out of 100 (Macro-F1; Micro-F1 and subset accuracy secondary). \textbf{P6} generates an abstractive summary of a full judgment (BERTScore F1; ROUGE-1/L secondary). \textbf{P7} returns the 7 most relevant prior cases from a candidate pool (Micro-F1@7).
+
+\textbf{Constraints.} The Phase-1 model must have 50M--300M parameters and be trained from scratch, without pretrained LMs or external legal corpora. Compute was a Colab Tesla T4 (16\,GB, fp16 only, sessions killed without warning), so every loop had to be resumable. Strict span matching in P2 punishes any character-offset drift, P5 has a long label tail, and P6 is scored by embedding similarity. Phases 2--7 had to use LoRMA+~\cite{bihany2025lorma} plus other adaptation techniques spread over different backbones.
+
+\textbf{Questions investigated.} We asked which attention design gives the best compact legal LM, and which decoding maximizes BERTScore. We compared full fine-tuning, additive LoRA~\cite{hu2022lora}, multiplicative LoRMA+, IA$^3$~\cite{liu2022ia3}, bottleneck adapters~\cite{houlsby2019adapters}, top-$k$ partial fine-tuning and knowledge distillation (KD)~\cite{hinton2015distilling} under one budget. We also studied how to represent documents far longer than the 1024-token context (sliding windows, tail chunks, hierarchical pooling, sentence selection, map-reduce), and how much dev-tuned thresholds and BM25 fusion add. Every component (tokenizer, models, training loops, decoders, metrics) was built from scratch, without any pretrained encoder, retriever or external data.
+% ============================================================
+\section{Data Analysis and Preprocessing}
+% ============================================================
+\subsection{Sources and official splits}
+All data comes from the Hugging Face dataset \texttt{Exploration-Lab/CS-781-Capstone}. P3, P4, P5 and P7 ship an official labeled dev split. For P1, P2 and P6 we held out whole training \emph{documents} as dev, so that no document is split across train and dev, and in P4 we removed duplicate case ids within each split. Table~\ref{tab:data} summarizes every split.
+
+\begin{table}[tb]
+\centering
+\small
+\caption{Corpus statistics we computed from the official data (audit cells of each notebook).}
+\label{tab:data}
+\begin{tabular}{lp{12.4cm}}
+\toprule
+Phase & Statistics that informed design \\
+\midrule
+P1 & Raw train files: Supreme Court 1.32\,GB, High Courts 10.7\,GB, Tribunals 6.5\,GB, Acts 0.73\,GB. We trained on 200M tokens (SC 30\%, HC 40\%, Tribunal 22.5\%, Acts 7.5\%) with 0.5M validation tokens and 100 dev prompt/reference pairs per source (54 for Acts). Our BPE averages 1.21 tokens per word; the longest test prompt is 975 tokens, so 7 longer dev prompts are dropped. \\
+P2 & 70 train documents (two folds) and 35 test documents of $\approx$5.3k words, with 8{,}393 gold spans. Offsets are exact for 100\% of spans and there are no overlapping or nested spans. DATE is 18.8\% of spans, STAT 15.0\%, PREC 14.1\%; A/R.COUNSEL and WIT are $\approx$2.2\% each. PREC spans are long (mean 6.6 words, maximum 31). \\
+P3 & CL: 40/5/5 train/dev/test documents, 265 sentences per document on average. IT: 40/5/5, 156 sentences per document. Train has 16{,}845 sentences. Fact and Ratio dominate; Issue has only 17 CL training sentences, Dissent appears only in CL, and PrecedentOverruled has 3 examples. Inputs average 108 tokens (95th percentile 173). \\
+P4 & 32{,}305 train cases after de-duplication (from 37{,}387), with 18{,}920 labeled 0 and 13{,}385 labeled 1. Dev has 2{,}511 cases (balanced) and test 1{,}517. Median length is 2.5k tokens (train) and 3.9k (dev/test); the 90th percentile is 7.9k--9.8k tokens. \\
+P5 & 42{,}750 train, 10{,}181 dev and 13{,}019 test documents with 100 statutes and 3.70 labels per document. Label frequency ranges from 272 to 11{,}730 (median 679); 30 statutes have fewer than 500 documents (Fig.~\ref{fig:data}a). Co-occurrence is strong (statutes 5 and 34 together 3{,}644 times). \\
+P6 & 7{,}028 usable train pairs (6{,}325 train / 703 dev) and 100 test documents. Documents have a median of 3{,}129 words (3{,}770 tokens), and 97.1\% exceed 1024 tokens. Summaries have a median of 638 words; the median compression is 0.21. \\
+P7 & Train: 827 queries, pool of 4{,}320. Dev: 118 queries, pool of 1{,}023. Test: 237 queries, pool of 1{,}727. The pools share cases across splits (436 train--dev, 740 train--test, 220 dev--test). Mean gold set size is 6.4 (train) and 8.2 (dev), with a maximum of 92; 65\% of train queries have fewer than 7 gold cases (Fig.~\ref{fig:data}b). The best achievable F1@7 is 0.639 (train) and 0.618 (dev). Median length is $\approx$4.5k words for queries and 3.6k for candidates. \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.68\linewidth]{data_overview.pdf}
+\caption{(a) Train frequency of the 100 statutes in P5 (log scale; the dashed line marks 500 documents). (b) Number of relevant prior cases per query in P7; the dashed line marks the 7 answer slots.}
+\label{fig:data}
+\end{figure}
+\subsection{Preprocessing}
+\textbf{Tokenization.} We use our byte-level BPE~\cite{sennrich2016bpe} with a GPT-2-style~\cite{radford2019gpt2} Unicode-aware pre-tokenizer: 4 special tokens, 256 byte tokens and 32{,}508 merges learned on a 50M-character sample of the training text. Text is not lowercased, so case and punctuation in citations such as ``AIR 1964 SC 1545'' or ``S.~302'' are preserved, and every input byte is representable.
+
+\textbf{P2 offset preservation.} We re-run the BPE while tracking a byte-to-character index, so every token carries its exact character span (\texttt{encode\_with\_offsets}). A round-trip check over all documents confirms that \texttt{text[s:e]} reproduces each gold string. Gold spans become token-level BIO tags (25 tags). Predicted tag runs are mapped back through the same offset table, so no whitespace normalization can shift an offset.
+
+\textbf{P3 sentences.} We use the provided sentence lists as they are. Each sentence is packed as \texttt{<s>[end of $i{-}1$]</s>[sentence $i$]</s>[start of $i{+}1$]</s>}, with up to 128 tokens for sentence $i$ and 48 for each neighbor.
+
+\textbf{Long documents.} In P4, cases are trimmed to the first 10k plus last 50k characters, and the model reads the \emph{last} $4\times510$ tokens as 4 windows. P5 takes the first 24k characters as 512-token chunks spread over the text (4 in training, 8 at inference). P6 fills a 1024-token budget with one of three strategies (\S\ref{sec:p6}). In P7, query and candidate are encoded by the \emph{same} encoder under the same policy: the first 32k characters, with up to 8 spread chunks of 512 tokens (3 in training).
+% ============================================================
+\section{Approach and Model Evolution}
+% ============================================================
+\subsection{Phase-1 foundation model}
+We designed four architectures that share one width, so that the attention mechanism is the main thing that varies. All use $d_{\text{model}}=576$, 9 heads of 64 dimensions, a SwiGLU FFN of 1536~\cite{shazeer2020glu}, pre-norm RMSNorm~\cite{zhang2019rmsnorm}, RoPE~\cite{su2021roformer}, tied embeddings, a 1024-token context and no dropout. The four models are a 10-layer causal \textbf{MHA} decoder~\cite{vaswani2017attention} (58.70M parameters); a 10-layer \textbf{MLA} decoder with a 128-dimensional KV latent and 32-dimensional decoupled RoPE~\cite{deepseek2024v2} (56.12M); a 10-layer \textbf{prefix-LM} with GQA (9 query and 3 KV heads)~\cite{ainslie2023gqa} that is bidirectional over the prompt and causal over the continuation~\cite{raffel2020t5} (54.28M); and a 6+6-layer \textbf{encoder--decoder} (74.63M). Parameter counts are computed in code and saved to \texttt{model\_info.json}; all lie in the 50M--300M range. Of the 58.70M MHA parameters, 18.87M are the tied embedding.
+
+\textbf{Training.} Each model is trained with next-token cross-entropy on packed 1024-token blocks for one epoch over the 200M-token mix (6{,}103 steps of 32{,}768 tokens). For the prefix-LM and the enc--dec, each micro-batch draws a prefix length $P\in[256,768]$, and the loss covers only the tokens after $P$. Their validation loss uses $P=768$, so their perplexities measure the continuation only and are not strictly comparable to the decoders' full-sequence perplexity.
+
+\textbf{Decoding.} We use KV-cached generation and left-truncate prompts to fit the context (768 tokens for MHA). We swept five configurations on 347 dev pairs (Table~\ref{tab:p1}) and submitted each model with its best dev configuration. For MHA that is greedy decoding with repetition penalty 1.15 and no repeated 4-grams. A minimum of 200 new tokens is enforced, and the output is cut to exactly 128 words.
+\textbf{What failed.} Plain greedy search was the weakest deterministic setting (0.814 for MHA), because it loops on recurring legal boilerplate. Adding a repetition penalty and $n$-gram blocking gained 0.02--0.03 for every backbone, while free sampling at $T{=}1$ was worse than tuned greedy decoding. The enc--dec was our largest model (74.6M) but had the highest loss on every source (Supreme Court PPL 35.0 vs.\ 24.1 for MHA). Its continuation tokens pass through only 6 decoder layers, not 10, and its continuation-only loss sees fewer supervised tokens per step.
+
+\subsection{Transfer protocol (Phases 2--7)}
+Every task model loads a Phase-1 checkpoint; none is trained from scratch. To use the checkpoints as encoders, we re-implement the attention with a padding mask while \emph{reusing} the original weight modules, so adapters attach to the same projections. Causal decoders are switched to bidirectional attention, and only the 6-layer encoder of the enc--dec model is used (except in P6, where the full model generates). A check in each notebook confirms that the rebuilt backbone matches the Phase-1 model to within $2\times10^{-5}$ (padding invariance for the KD students).
+
+The adaptation techniques are full fine-tuning; \textbf{LoRA}, $W_0x+sBAx$~\cite{hu2022lora}; \textbf{LoRMA+}, $(I+sBA)W_0x$~\cite{bihany2025lorma}; \textbf{IA$^3$}, $l\odot(W_0x)$ on keys, values and the FFN up-projection~\cite{liu2022ia3}; \textbf{Houlsby adapters}, $x+\mathrm{up}(\mathrm{GELU}(\mathrm{down}(x)))$ after attention and after the FFN~\cite{houlsby2019adapters}; \textbf{partial} fine-tuning of the top $k$ blocks; and \textbf{KD}, where a smaller or different student is trained with $\alpha\,\mathcal{L}_{\text{task}}+(1-\alpha)T^2\,\mathrm{KL}$ against a fine-tuned teacher~\cite{hinton2015distilling} ($T{=}2$, $\alpha{=}0.5$). Every PEFT module is initialized so that the model starts exactly equal to Phase~1 ($B{=}0$, $l{=}1$, up-projection${}=0$). Figure~\ref{fig:system} shows the system, and Table~\ref{tab:variants} lists every technique's result.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[node distance=4mm and 5mm, every node/.style={font=\scriptsize}, box/.style={draw,rounded corners,align=center,minimum height=6mm}]
+\node[box,fill=blue!8] (data) {Official legal corpus\\(SC, HC, Tribunals, Acts)};
+\node[box,fill=blue!8,right=of data] (tok) {Own BPE\\32{,}768};
+\node[box,fill=blue!15,right=of tok,minimum width=3.4cm] (p1) {Phase 1: four backbones\\MHA $\cdot$ MLA $\cdot$ Prefix-LM(GQA) $\cdot$ Enc--dec};
+\draw[-Latex] (data) -- (tok); \draw[-Latex] (tok) -- (p1);
+\node[box,fill=green!8,below=9mm of p1.south west,anchor=north west,xshift=-6.3cm] (p2) {P2 NER\\BIO + Viterbi};
+\node[box,fill=green!8,right=2mm of p2] (p3) {P3 RR\\sentence+context};
+\node[box,fill=green!8,right=2mm of p3] (p4) {P4 CJPE\\chunks + attn pool};
+\node[box,fill=green!8,right=2mm of p4] (p5) {P5 LSI\\mean$\oplus$max, 100 sigmoids};
+\node[box,fill=green!8,right=2mm of p5] (p6) {P6 Summ.\\LM generation};
+\node[box,fill=green!8,right=2mm of p6] (p7) {P7 PCR\\bi-encoder + BM25};
+\foreach \n in {p2,p3,p4,p5,p6,p7} \draw[-Latex] (p1.south) -- (\n.north);
+\node[below=1mm of p4.south east,xshift=2mm] {\scriptsize each head: Full / LoRA / LoRMA+ / IA$^3$ / Houlsby / Partial / KD on a chosen backbone};
+\end{tikzpicture}}
+\caption{One pretrained foundation (four backbones) and six separately fine-tuned descendants.}
+\label{fig:system}
+\end{figure}
+\vspace{-3mm}
+\subsection{Phase 2 - Legal NER}
+We use token classification and reconstruct the offsets exactly from the BPE offset table (\S3.2). Documents are cut into 512-token windows; at inference the stride is 256 and the logits of overlapping windows are averaged, and training windows that contain rare labels are drawn twice as often. A linear head (576$\to$25 BIO tags, bias initialized to log tag priors) is trained with cross-entropy weighted by $1/\sqrt{\text{freq}}$ (clipped to 0.2--5) and an O-tag weight of 0.5. Decoding is BIO-constrained Viterbi, so every span is well formed and spans never overlap. Two optional post-processing rules are chosen on dev: \emph{harmonize} gives one label per surface string within a document, and \emph{propagate} tags the other whole-word occurrences of predicted names.
+
+\subsection{Phase 3 - Rhetorical role prediction}
+Each sentence is encoded together with up to 48 tokens of context on each side, and only the sentence's own tokens are mean-pooled. A relative-position feature is added, and a linear head predicts the 13 roles with cross-entropy weighted by $1/\sqrt{\text{count}}$. Classification is per sentence, without a CRF. CL and IT are trained \emph{jointly}, and dev F1 is reported per domain.
+
+\subsection{Phase 4 - Court judgment prediction}
+The encoder is hierarchical: the last four 510-token windows are each mean-pooled, and learned attention pooling ($w^\top\tanh(Wh)$) combines them into a case vector that feeds 2 logits. Training uses class-weighted cross-entropy, and the decision threshold on $P(1)$ is tuned on dev. Phase-2/3 outputs are not used as features.
+
+\subsection{Phase 5 - Legal statute identification}
+Chunk vectors (mean over tokens) are pooled by concatenating their mean and max. The head has 100 independent sigmoids, trained with BCE and $\texttt{pos\_weight}=\sqrt{\#\text{neg}/\#\text{pos}}$ clipped to [1,\,50]. Thresholds are tuned per statute on dev. One variant additionally forces the top-1 label, and one uses a single global threshold because that won on dev. KD uses soft BCE against the teacher's tempered sigmoids.
+
+\subsection{Phase 6 - Abstractive summarization}\label{sec:p6}
+All models are initialized from Phase~1. Decoder-only models and the prefix-LM continue \texttt{<s> document \textbackslash n\textbackslash nSUMMARY:\textbackslash n}, with the loss on the summary only; the enc--dec model decodes from its encoder. We compared three long-document strategies:
+\begin{itemize}[leftmargin=*,nosep]
+\item \texttt{select} ranks sentences by TF-IDF similarity to the document centroid, with MMR~\cite{carbonell1998mmr} and legal cue words, and fills the 1024-token budget in document order.
+\item \texttt{hier\_mem} (enc--dec only) encodes up to 4 sentence-aligned 512-token chunks separately, and the decoder cross-attends to all of them.
+\item \texttt{map\_reduce} summarizes each 768-token chunk on its own, with targets made by assigning each reference sentence to its most similar chunk, then joins and de-duplicates the chunk summaries.
+\end{itemize}
+Training uses label smoothing of 0.05. At decoding, we block repeated 3-grams and choose the beam size (1 or 3) and length scale (0.7, 1.0 or 1.3) on 12 dev documents. No preference or alignment training was used.
+
+\subsection{Phase 7 - Prior Case Retrieval (PCR)}
+We use a bi-encoder with one \emph{shared} tower. Chunk vectors (mean-pooled, projected 576$\to$256, L2-normalized) are averaged into one unit vector per case. Training uses InfoNCE~\cite{oord2018cpc} with $\tau{=}0.05$ against 3 hard negatives drawn from the BM25 top-30 plus all in-batch candidates. The KD student instead uses negatives mined by its teacher, and its loss adds a KL term between teacher and student score distributions and an embedding-cosine term. Four ranking modes are compared on dev: case-vector cosine (\texttt{doc}), chunk-level late interaction (\texttt{maxsim}, as in ColBERT~\cite{khattab2020colbert}), and either one fused with BM25~\cite{robertson2009bm25} (weight 0.9 on the dense score).
+\textbf{What did not work.} Dense-only ranking lost 0.03--0.05 test F1@7 for every encoder (R1 0.298$\to$0.257, R3 0.275$\to$0.222). On R2's dev set, 169 gold hits came from the dense ranker only, 76 from BM25 only and 78 from both, so the two signals are complementary. Reading only the first 512 tokens gave the BM25 level (0.171), whereas 8 spread chunks gave 0.275 and 12 chunks only 0.280, so we kept 8. Rank-level ensembles of R1--R4 were built but never scored on dev, so we did not submit them.
+% ============================================================
+\section{Experiments and Implementation Details}
+% ============================================================
+\subsection{Compute and training protocol}
+Every run used a single Colab Tesla T4 (16\,GB) with fp16 autocast and a GradScaler. Phase-1 pretraining was 6{,}103 steps per model. Training time per task run was 5--11 minutes (P2, P3), 32--117 minutes (P4), 84--191 minutes (P5), 4--14 minutes per ``fast'' run (P6) and 25--84 minutes (P7). Because Colab kills sessions, \texttt{last.pt} (weights, optimizer, scheduler, scaler, RNG and position in the epoch) is written after every epoch, and in P4, P5 and P7 also every 100--300 steps, so \emph{Run all} resumes after a disconnect; \texttt{best.pt} is kept on the dev metric. We optimize with AdamW~\cite{loshchilov2019adamw}, using separate learning rates for backbone, adapters and head. The schedule is a 5--10\% linear warm-up, followed by cosine decay to 0.1$\times$ the peak (P1) or linear decay to 0 (tasks). Gradients are clipped at 1.0, weight decay is 0.1 (P1) or 0.01 (tasks), and head dropout is 0.1. Early stopping tracks the phase's dev metric: validation loss (P1), strict span-F1 (P2), Macro-F1 (P3--P5), dev loss plus generated-summary BERTScore/ROUGE (P6), and F1@7 (P7).
+
+\begin{table}[tb]
+\centering
+\small
+\caption{Hyperparameters of the submitted (best) model in each phase.}
+\label{tab:hparams}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+ & P1 & P2 & P3 & P4 & P5 & P6 & P7 \\
+\midrule
+Backbone / method & MHA / pretrain & MHA / LoRMA+ & MHA / LoRMA+ & MHA / full & MLA / top-4 & MLA / Houlsby & MHA / LoRMA+ \\
+Params total (trainable), M & 58.70 & 59.08 (0.38) & 59.08 (0.38) & 59.03 (59.03) & 56.24 (15.01) & 57.24 (1.13) & 60.75 (2.05) \\
+Context length & 1024 & 512 win. & $\le$228 & 4$\times$512 & 4/8$\times$512 & 1024 / 768 & 3/8$\times$512 \\
+Peak LR (bb / adapter / head) & 5e-4 & -- / 5e-4 / 1e-3 & -- / 5e-4 / 1e-3 & 3e-5 / -- / 1e-3 & 1e-4 / -- / 1e-3 & -- / 5e-4 / -- & -- / 5e-4 / 1e-3 \\
+Rank / bottleneck & -- & $r$=8, $\alpha$=8 & $r$=8, $\alpha$=16 & -- & -- & 48 & $r$=16, $\alpha$=32 \\
+Batch $\times$ accum. & 8$\times$4 blocks & 8$\times$1 & 32$\times$1 & 8$\times$2 & 8$\times$1 & 6$\times$2 & 4 q.\ (+3 neg.) \\
+Epochs / steps (best) & 1 ep / 6{,}103 & 21 ep (13) & 5 ep & 3 ep & 5 ep (5) & 8 ep (8) & 6 ep (5) \\
+Dropout & 0.0 & 0.1 & 0.1 & 0.1 & 0.1 & 0.1 & -- \\
+Decoding / threshold & greedy, rep 1.15, 4-gram & Viterbi & argmax & $P(1)\ge0.38$ & per-statute & beam 3, len 0.7 & MaxSim+BM25 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\subsection{Local evaluation}
+P1 uses 2M held-out validation tokens and 347 dev prompt/reference pairs, scored with BERTScore, ROUGE-L and BLEU. P2 holds out 15\% of training documents, chosen so every label has at least 5 dev spans, and scores them with our re-implementation of strict span P/R/F1. P3 uses 5 dev documents per domain, and P4 the official dev set after de-duplication. P5 uses the official dev set; to estimate threshold optimism, thresholds are also cross-fitted (tuned on one half of dev, scored on the other, then swapped). P6 scores 50 of its 703 held-out documents with the competition's BERTScore and ROUGE, and P7 the official dev queries and pool.
+Dev and test agree to about 0.01 in P4 (2{,}511 dev cases) and P6, where BERTScore varies smoothly. P3 is the outlier. Its dev set has only 10 documents and no Dissent or PrecedentOverruled sentences, and our dev Macro-F1 averages the roles that occur in gold or predictions, so stray Dissent predictions (F1, E2, E3) add a zero. On the 11 gold roles, full fine-tuning ranks below LoRA on dev (0.402 vs.\ 0.426) but above it on test (0.408 vs.\ 0.377). In P5, per-label thresholds overfit dev (0.411 tuned vs.\ 0.395 cross-fitted), and the cross-fitted estimate predicted the test score (0.394) almost exactly. In P7, the fused dev scores of R1, R2 and R4 lie within 0.005, so their test order is within noise.
+\subsection{Ablations and controlled comparisons}
+P2 varies \emph{one} factor at a time: the technique on a fixed backbone (S1/S2/S3 on the prefix-LM: full vs.\ LoRMA+ vs.\ LoRA) or the backbone under a fixed technique (S2/S4/S5: LoRMA+ on prefix-LM, MHA and MLA). P3 and P4 compare full fine-tuning and LoRMA+ on MHA, and P6 on the enc--dec; elsewhere backbone and technique change together. Two further comparisons fix the trained weights and vary only inference: decoding in P1 (Table~\ref{tab:p1}) and the ranking mode in P7 (Table~\ref{tab:p7}).
+\begin{table}[tb]
+\centering
+\small
+\caption{P1 dev BERTScore F1 by decoding configuration (347 dev pairs); \checkmark{} = submitted.}
+\label{tab:p1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model (val PPL) & greedy & greedy, rep 1.15, 4-gram & greedy, rep 1.3, 3-gram & $T$=0.7, $p$=0.9, rep 1.1 & $T$=1.0, $p$=0.95 \\
+\midrule
+MHA (12.00) & 0.814 & \textbf{0.840}\checkmark & 0.839 & 0.837 & 0.829 \\
+MLA (13.03) & 0.814 & 0.838 & 0.837 & \textbf{0.839}\checkmark & 0.826 \\
+Prefix-LM (14.04) & 0.807 & 0.834 & \textbf{0.836}\checkmark & 0.834 & 0.823 \\
+Enc--dec (17.51) & 0.794 & 0.819 & \textbf{0.821}\checkmark & 0.819 & 0.814 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{table}[tb]
+\centering
+\small
+\caption{P7 dev F1@7 by ranking mode for each fine-tuned encoder (BM25 alone: 0.171).}
+\label{tab:p7}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Run & zero-shot (Phase 1) & \texttt{doc} (dense) & \texttt{maxsim} & best fused (mode) & MRR & R@100 \\
+\midrule
+R1 prefix-LM full & 0.248 & 0.298 & 0.297 & 0.319 (maxsim+BM25) & 0.700 & 0.700 \\
+R2 MHA LoRMA+ & 0.247 & 0.275 & 0.288 & 0.319 (maxsim+BM25) & 0.679 & 0.704 \\
+R3 MLA partial & 0.246 & 0.262 & 0.251 & 0.296 (maxsim+BM25) & 0.648 & 0.689 \\
+R4 KD student (5 layers) & 0.205 & 0.305 & 0.282 & 0.324 (doc+BM25) & 0.695 & 0.701 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+With the backbone fixed (P2, prefix-LM), the technique hardly mattered: full 0.455, LoRMA+ 0.457 and LoRA 0.465 on test (LoRA's harmonize/propagate added 0.007 on dev). With the technique fixed (LoRMA+), the backbone moved the score by 6.6 points (MHA 0.500, prefix-LM 0.457, MLA 0.433). We attribute this to MHA's lower perplexity and MLA's 128-dimensional KV latent, which compresses per-token detail that span tagging needs. Inference-time choices were as large. Viterbi decoding alone added 13 points of strict F1 over argmax (dev 0.501 vs.\ 0.372), because a broken I-tag costs a false positive and a false negative. In P1, repetition control (0.02--0.03) mattered more than the MHA/MLA difference after tuning (0.001). In P7, BM25 fusion added 0.02--0.04 dev F1@7 for every encoder, whereas MaxSim helped LoRMA+ (0.275$\to$0.288) but hurt partial tuning (0.262$\to$0.251).% ============================================================
+\section{Results}
+% ============================================================
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.7\linewidth]{phase1_curves.pdf}
+\caption{Phase-1 learning curves against tokens seen. Left: validation loss of the four backbones under the identical data and schedule. Right: training (smoothed) and validation loss of the submitted MHA model.}
+\label{fig:p1curves}
+\end{figure}
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Every submitted variant: local dev primary metric and official Codabench primary metric (best per phase in bold). Train.\ = trainable parameters.}
+\label{tab:variants}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{cllcccc}
+\toprule
+Ph. & Run & Backbone / technique & Train.\ (M) & Dev & Codabench & Codabench secondary \\
+\midrule
+1 & decoder\_mha & MHA decoder, pretrain & 58.70 & 0.840 & \textbf{0.8355} & RL 0.189 / BLEU 0.048 \\
+1 & decoder\_mla & MLA decoder & 56.12 & 0.839 & 0.8326 & 0.184 / 0.046 \\
+1 & prefix\_lm & Prefix-LM GQA & 54.28 & 0.836 & 0.8328 & 0.170 / 0.038 \\
+1 & encdec & Enc--dec & 74.63 & 0.821 & 0.8231 & 0.155 / 0.020 \\
+\midrule
+2 & S1 & Prefix-LM / full (teacher) & 54.29 & 0.490 & 0.4552 & P 0.445 / R 0.476 \\
+2 & S2 & Prefix-LM / LoRMA+ & 0.26 & 0.487 & 0.4566 & 0.468 / 0.481 \\
+2 & S3 & Prefix-LM / LoRA + harmonize/propagate & 0.23 & 0.484 & 0.4653 & 0.440 / 0.503 \\
+2 & S4 & MHA / LoRMA+ & 0.38 & 0.501 & \textbf{0.4997} & 0.497 / 0.520 \\
+2 & S5 & MLA / LoRMA+ & 0.43 & 0.441 & 0.4333 & 0.432 / 0.457 \\
+2 & S6 & Enc--dec encoder / KD from S1 & 42.78 & 0.341 & 0.3325 & 0.348 / 0.327 \\
+\midrule
+3 & F1 & MHA / full (teacher) & 58.71 & 0.368 & 0.4080 & P 0.445 / R 0.433 \\
+3 & E1 & MLA / LoRA & 0.33 & 0.426 & 0.3767 & 0.430 / 0.397 \\
+3 & E2 & MHA / LoRMA+ & 0.38 & 0.436 & \textbf{0.4460} & 0.470 / 0.478 \\
+3 & E3 & Enc--dec encoder / IA$^3$ & 0.03 & 0.291 & 0.3403 & 0.357 / 0.362 \\
+3 & E4 & Prefix-LM 5 layers / KD from F1 & 36.59 & 0.417 & 0.4129 & 0.465 / 0.415 \\
+\midrule
+4 & F1 & MHA / full (teacher) & 59.03 & 0.740 & \textbf{0.7431} & P 0.727 / R 0.784 \\
+4 & E1 & MLA / Houlsby adapters & 1.82 & 0.680 & 0.6838 & 0.730 / 0.596 \\
+4 & E2 & MHA / LoRMA+ & 0.70 & 0.726 & 0.7227 & 0.702 / 0.784 \\
+4 & E3 & Enc--dec encoder / partial (top 2) & 8.30 & 0.567 & 0.5674 & 0.565 / 0.610 \\
+4 & E4 & Prefix-LM 5 layers / KD from F1 & 36.91 & 0.699 & 0.7112 & 0.721 / 0.693 \\
+\midrule
+5 & E1 & Prefix-LM / full (teacher) & 54.39 & 0.409 & 0.3890 & Mi 0.488 / Sub 0.046 \\
+5 & E2 & MHA / LoRMA+ & 0.48 & 0.388 & 0.3694 & 0.462 / 0.029 \\
+5 & E3 & MLA / partial (top 4) & 15.01 & 0.411 & \textbf{0.3938} & 0.487 / 0.041 \\
+5 & E4 & Enc--dec encoder / KD from E1 & 42.89 & 0.362 & 0.3575 & 0.464 / 0.030 \\
+\midrule
+6 & S1 quick & Enc--dec / LoRMA+, hier\_mem (pipeline test) & 1.33 & -- & 0.7992 & R1 0.051 / RL 0.040 \\
+6 & S1 & Enc--dec / LoRMA+, hier\_mem & 1.33 & 0.818 & 0.8181 & 0.362 / 0.197 \\
+6 & S2 & MHA / LoRA, select & 0.55 & 0.838 & 0.8406 & 0.445 / 0.219 \\
+6 & S3 & MLA / Houlsby, map\_reduce & 1.13 & 0.843 & \textbf{0.8430} & 0.415 / 0.218 \\
+6 & T0 & Enc--dec / full, hier\_mem (teacher) & 74.63 & 0.821 & 0.8198 & 0.371 / 0.200 \\
+6 & S4 & Prefix-LM / KD from T0, select & 54.28 & 0.841 & 0.8415 & 0.431 / 0.215 \\
+\midrule
+7 & R1 & Prefix-LM / full (teacher), maxsim+BM25 & 54.42 & 0.319 & 0.2982 & P 0.304 / R 0.292 \\
+7 & R1 & \quad same, dense only & & 0.298 & 0.2569 & 0.262 / 0.252 \\
+7 & R2 & MHA / LoRMA+, maxsim+BM25 & 2.05 & 0.319 & \textbf{0.3036} & 0.310 / 0.298 \\
+7 & R2 & \quad same, dense only & & 0.275 & 0.2747 & 0.280 / 0.269 \\
+7 & R3 & MLA / partial (top 4), maxsim+BM25 & 15.05 & 0.296 & 0.2746 & 0.280 / 0.269 \\
+7 & R3 & \quad same, dense only & & 0.262 & 0.2215 & 0.226 / 0.217 \\
+7 & R4 & Prefix-LM 5 layers / KD from R1, doc+BM25 & 36.72 & 0.324 & 0.2917 & 0.298 / 0.286 \\
+7 & R4 & \quad same, dense only & & 0.305 & 0.2616 & 0.267 / 0.257 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent Dev columns use each phase's primary metric (P4 at the tuned threshold); per-epoch learning curves are in each run's \texttt{history.json} in the repository.
+
+\textbf{P1.} The MHA decoder won (PPL 12.0, BERTScore 0.8355). MLA's KV compression cost one perplexity point for 2.6M fewer parameters, a gap that opens early and never closes (Fig.~\ref{fig:p1curves}).
+
+\textbf{P2/P3.} MHA with LoRMA+ won both. In P3 it beat full fine-tuning of the same backbone on test (0.446 vs.\ 0.408): with 40 training documents per domain, updating 58.7M weights overfits, whereas 0.38M multiplicative parameters rescale the pretrained projections without overwriting them.
+
+\textbf{P4.} Full fine-tuning won (0.743 vs.\ 0.723 for LoRMA+). With 32k training cases there is enough data to update every weight, and dev and test agree (0.740 vs.\ 0.743). The enc--dec with only its top 2 blocks trained collapsed: 94\% of its dev probabilities lie within $\pm0.1$ of the threshold, and its F1 at 0.5 is 0.357.
+
+\textbf{P5.} Partial tuning of MLA's top 4 blocks (15M parameters) narrowly beat full prefix-LM tuning (0.394 vs.\ 0.389), but the backbones differ and the gain is within noise (rare-label F1 0.324 vs.\ 0.329). The KD student was worst (20 statutes below F1 0.2, vs.\ 10).
+
+\textbf{P6.} MLA+Houlsby with \texttt{map\_reduce} won BERTScore (0.843) because it reads the whole document, giving the highest BERT precision (0.855). S2 \texttt{select} wrote longer summaries and won ROUGE-1 (0.445 vs.\ 0.415). Both enc--dec \texttt{hier\_mem} runs were last (0.818--0.821), with half the number recall of the decoders (0.10 vs.\ 0.20--0.30): generation quality follows the weakest Phase-1 LM.
+
+\textbf{P7.} R1, R2 and R4 tie on dev after fusion, so the decisive factor was BM25 fusion, not the encoder.
+% ============================================================
+\section{Error Analysis and Discussion}
+% ============================================================
+\subsection{Phase-wise failure modes}
+\textbf{P2.} Formatted entities are easy: DATE 0.90, COURT 0.81, STAT 0.70, JUDGE 0.67 (S4 dev). Role-dependent names fail: APP 0.03 (2 of 68 spans), RESP 0.21, AUTH 0.17 (recall 0.12) and WIT 0.22. The same name can be appellant, respondent or authority, and deciding which needs the whole case, not a 512-token window. PREC (0.39, 116 false positives) suffers from long citations with unforgiving boundaries.
+
+\textbf{P3.} The top confusions are Argument\-Petitioner$\to$Argument\-Respondent (110), Precedent\-Relied\-Upon$\to$Ratio\-Of\-The\-Decision (91) and Fact$\to$Ratio (62). These pairs share vocabulary and differ in who is speaking or whether the court is citing or reasoning. CL is harder than IT (0.348 vs.\ 0.499) because CL documents are 1.7$\times$ as long and argument-heavy.
+
+\textbf{P4.} At $t{=}0.38$ the model has 371 false positives against 280 false negatives, so it leans towards the positive class, and 17.8\% of cases fall within $\pm0.1$ of the threshold.
+
+\textbf{P5.} F1 drops from 0.513 (frequent) to 0.397 (medium) and 0.324 (rare), and 10 statutes stay below 0.2. Micro precision is 0.449 against recall of 0.568, so the model over-predicts co-occurring sections, and with 3.7 labels per document subset accuracy is only 0.04.
+
+\textbf{P6.} Summaries are less than half the reference length (294 vs.\ 666 words) because dev tuning chose beam search, which wrote 361 words where greedy wrote 909 and scored higher BERTScore precision. They recall only 20\% of the reference's numbers (dates, sections, amounts), and a copy rate of 0.56 shows mostly stitched extracts.
+
+\textbf{P7.} 15\% of dev queries get no hit at all. Queries with 1--3 gold cases are capped by precision (F1 0.24) and those with 16+ by recall (R 0.12, F1 0.20). One hub candidate enters the top~7 of 7 queries but is gold for only one, and gold cases have a lower mean cosine (0.875) than the top non-gold candidate (0.935).
+\subsection{What the metrics do not measure}
+BERTScore hardly separates our systems: in P1 the four backbones span only 0.012, although the two decoders alone differ by a full perplexity point. In P6, BERTScore and ROUGE-1 prefer different summaries. Neither metric checks legal correctness: with a number recall of 0.20, a summary can misstate a date or a section and still score 0.84. Strict span-F1 treats a one-character offset slip like a missed entity, and P5 subset accuracy (0.04) shows that almost no case receives a fully correct statute list. For a firm, these factual and completeness errors matter most, yet no leaderboard metric measures them.
+\subsection{Limitations and what you would do next}
+Our Phase-1 models saw 200M tokens once on a single T4, P6 used reduced ``fast'' settings, the 1024-token context is far below the median case length in P4, P6 and P7, and there was no human legal evaluation. P2 entities and P3 roles are never fed to later phases, which avoids error propagation but leaves that signal unused. As next experiments we would (i) pretrain for more tokens and extend RoPE to longer contexts, (ii) let P4 and P6 read only the sentences P3 labels as Ratio or Ruling, (iii) whiten the P7 embeddings to reduce hubs, and (iv) add a CRF over sentence roles in P3.
+\subsection{Surprising findings}
+Without retrieval training, the full-depth Phase-1 encoders beat BM25 in P7 (dev F1@7 0.246--0.248 vs.\ 0.171); fine-tuning added only 0.02--0.05, so most retrieval ability came from pretraining. In P3, LoRMA+ beat full fine-tuning of the same backbone, against our expectation.
+% ============================================================
+\section{Conclusion}
+% ============================================================
+Three choices moved the metrics: the Phase-1 backbone, structured inference (Viterbi, repetition control, BM25 fusion) and reading more of each long document. The choice of PEFT technique mattered little at a fixed backbone, and LoRMA+ with 0.5--3.4\% trainable parameters matched full fine-tuning except in the data-rich P4 and P5. The main lesson is that, under a parameter and data lock, a compact legal LM is bounded by its pretraining quality and context length, and cheap decoding and fusion recover more than extra fine-tuning.
+% ============================================================
+\clearpage
+\section*{LLM Usage Declaration}
+% ============================================================
+Completing this section is mandatory. Inconsistent answers relative to the code and the prose will be treated as an integrity issue.
+
+\medskip
+\noindent\textbf{Q1.} Which Large Language Model(s), if any, did you use while completing the competition or writing this report? Give model name and vendor (e.g., none / ChatGPT-4.x / Gemini~x / Claude~x / Grok / Copilot / other).
+
+\smallskip
+\noindent Answer: Claude (Anthropic), including Claude Opus 5.5 used through Claude Code.
+
+\medskip
+\noindent\textbf{Q2.} For each row, mark Yes or No and state the purpose in one short phrase. ``Yes'' is acceptable only for the uses permitted by the capstone document.
+\begin{table}[H]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.6cm}|c|>{\raggedright\arraybackslash}p{7.2cm}}
+\toprule
+Part & Used LLM? & Purpose of using the LLM \\
+\midrule
+Understanding concepts / papers & Yes & Explaining LoRMA+, MLA, GQA, IA$^3$, adapters and KD \\
+Ideation / brainstorming at a high level & Yes & Brainstorming backbones and long-document strategies \\
+Debugging small ancillary snippets & Yes & Fixing data-loading, offset and checkpoint-resume errors \\
+Plotting / visualization code & Yes & Matplotlib code for learning curves and data figures \\
+Grammar / writing style of the report & Yes & Proofreading and polishing the report prose \\
+Report structure / section wording & Yes & Organizing sections and wording the \LaTeX{} report \\
+Designing the model architecture & Yes & Suggesting backbone and adapter configurations \\
+Hyperparameter search / tuning & Yes & Suggesting learning rates, ranks and decoding settings \\
+Analysis of results / conclusions & Yes & Drafting results, error analysis and conclusions from my logs \\
+Writing the core training / inference code & Yes & Generating training and inference notebook code \\
+Other (specify) & Yes & Organizing the GitHub repo, READMEs and Codabench log; drafting this declaration \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\medskip
+\noindent\textbf{Q3.} Did you refer to sources other than lecture slides and an LLM? If yes, list them (papers, blogs, GitHub repositories, textbooks, official starter notebook, evaluation scripts). These must also appear in the bibliography when they influenced the method.
+
+\smallskip
+\begin{sloppypar}\noindent Answer: Yes. The papers that shaped the method are all cited in the bibliography (Transformer, RoPE, RMSNorm, SwiGLU, GQA, DeepSeek-V2/MLA, T5, BPE, GPT-2, LoRA, LoRMA, IA$^3$, Houlsby adapters, knowledge distillation, AdamW, InfoNCE, ColBERT, BM25, MMR, BERTScore, ROUGE and BLEU). Data came from the official Hugging Face dataset \texttt{Exploration-Lab/\allowbreak CS-781-Capstone}. Code used PyTorch, NumPy, pandas, scikit-learn, SciPy, Matplotlib and Hugging Face Hub, and dev-set metrics used the \texttt{bert-score}, \texttt{rouge-score} and \texttt{sacrebleu} packages. Official scores come from the Codabench competition's evaluation.\end{sloppypar}
+
+\medskip
+\noindent\textbf{Q4.} Apart from any permitted LLM use, what was \emph{your} contribution? In 8--12 sentences describe your own understanding, architecture decisions, implementation, experiments, and analysis. Name at least two things you tried that failed and what you concluded from them.
+
+\smallskip
+\noindent Answer: I treated the capstone as one controlled study: a single 32{,}768-token byte-level BPE and one 200M-token legal corpus mix, used to compare four Phase-1 backbones of equal width (MHA decoder, MLA decoder, GQA prefix-LM and a 6+6 encoder--decoder). I chose RoPE, RMSNorm, SwiGLU and tied embeddings so that the attention design was the main variable, and the MHA decoder (58.7M parameters, validation perplexity 12.0) was the backbone of the winning submission in five of the seven phases. For Phases 2--7, I reused the Phase-1 weights, as bidirectional encoders for the understanding and retrieval tasks and as generators for summarization. I checked that the rebuilt models reproduced Phase-1 outputs exactly, then compared full fine-tuning, LoRA, LoRMA+, IA$^3$, Houlsby adapters, partial tuning and distillation under one protocol per phase. I kept every run resumable on a Colab T4 and changed only the run ID between experiments, so the results stay comparable across 41 Codabench uploads. Across phases I found that the backbone mattered more than the adaptation technique: with LoRMA+ fixed, the backbone moved P2 strict F1 by 6.6 points, while the technique on a fixed backbone moved it by about 1. One failure was plain greedy decoding in Phase 1, which looped on legal boilerplate (dev BERTScore 0.814 vs.\ 0.840 with repetition control and $n$-gram blocking), so I concluded that decoding controls mattered more than the small MHA/MLA quality gap. A second failure was dense-only retrieval in Phase 7, which lost 0.03--0.05 F1@7 on test for every encoder; I concluded that BM25 and the dense encoder find complementary prior cases and should be fused. A third was training only the top two blocks of the enc--dec encoder in Phase 4: its probabilities collapsed around the threshold (F1 0.357 at 0.5), which showed that this backbone needs deeper adaptation. Finally, I used per-label diagnostics, confusion matrices and cross-fitted thresholds to explain the dev--test gaps, such as the 10-document dev set in Phase 3 and threshold overfitting in Phase 5.
+
+\vspace{1.4cm}
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\end{document}

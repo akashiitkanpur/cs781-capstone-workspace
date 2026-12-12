@@ -1,0 +1,6 @@
+{
+ "decode": "viterbi",
+ "harmonize": true,
+ "propagate": true,
+ "labels": "persons"
+}

@@ -1,0 +1,159 @@
+{
+ "run": "S1_encdec_lorma_hier_mem_quick",
+ "decode": {
+  "beam": 3,
+  "no_repeat": 3,
+  "rep_penalty": 1.0,
+  "length_penalty": 1.0,
+  "len_scale": 1.0,
+  "reduce_pass": false
+ },
+ "final": {
+  "rouge1": 0.04019911804957336,
+  "rougeL": 0.035363247709876755,
+  "redundancy": 0.0,
+  "coverage": 0.008527353718942116,
+  "number_recall": 0.013586225450632228,
+  "number_support": 0.8333333333333334,
+  "copy_rate": 0.16664961636828646,
+  "words": 29.666666666666668,
+  "ref_words": 1382.3333333333333,
+  "sec_per_doc": 0.7738300164540609
+ },
+ "options": [
+  {
+   "beam": 1,
+   "no_repeat": 3,
+   "rep_penalty": 1.0,
+   "length_penalty": 1.0,
+   "len_scale": 1.0,
+   "reduce_pass": false,
+   "rouge1": 0.06531710598740138,
+   "rougeL": 0.061301041730373276,
+   "redundancy": 0.09090909090909088,
+   "coverage": 0.022104332449160036,
+   "number_recall": 0.0,
+   "number_support": 0.0,
+   "copy_rate": 0.016666666666666666,
+   "words": 23.0,
+   "ref_words": 398.0,
+   "sec_per_doc": 0.3955657482147217,
+   "primary": 0.06531710598740138
+  },
+  {
+   "beam": 3,
+   "no_repeat": 3,
+   "rep_penalty": 1.0,
+   "length_penalty": 1.0,
+   "len_scale": 1.0,
+   "reduce_pass": false,
+   "rouge1": 0.07236641419549966,
+   "rougeL": 0.06020366440156545,
+   "redundancy": 0.0,
+   "coverage": 0.014367816091954023,
+   "number_recall": 0.047619047619047616,
+   "number_support": 0.5,
+   "copy_rate": 0.10547667342799188,
+   "words": 31.5,
+   "ref_words": 398.0,
+   "sec_per_doc": 0.7869675159454346,
+   "primary": 0.07236641419549966
+  }
+ ],
+ "length_sweep": [
+  {
+   "len_scale": 1.0,
+   "primary": 0.07236641419549966,
+   "rouge1": 0.07236641419549966,
+   "rougeL": 0.06020366440156545,
+   "redundancy": 0.0,
+   "coverage": 0.014367816091954023,
+   "number_recall": 0.047619047619047616,
+   "number_support": 0.5,
+   "copy_rate": 0.10547667342799188,
+   "words": 31.5,
+   "ref_words": 398.0,
+   "sec_per_doc": 0.7760525941848755
+  }
+ ],
+ "baselines": {
+  "lead": {
+   "rouge1": 0.45183948052920153,
+   "rougeL": 0.23049364696195657,
+   "redundancy": 0.05874545875591697,
+   "coverage": 0.43103448275862066,
+   "number_recall": 0.7380952380952381,
+   "number_support": 1.0,
+   "copy_rate": 1.0,
+   "words": 636.0,
+   "ref_words": 398.0
+  },
+  "ranked": {
+   "rouge1": 0.4625077563102393,
+   "rougeL": 0.2634190306699651,
+   "redundancy": 0.06553016984078958,
+   "coverage": 0.5416666666666666,
+   "number_recall": 0.7380952380952381,
+   "number_support": 1.0,
+   "copy_rate": 0.971277526555511,
+   "words": 702.5,
+   "ref_words": 398.0
+  }
+ },
+ "by_length": {
+  "short": {
+   "docs": 1.0,
+   "tokens": 4046.0,
+   "rouge1": 0.07905138339920949,
+   "rougeL": 0.07114624505928854,
+   "coverage": 0.0
+  },
+  "medium": {
+   "docs": 1.0,
+   "tokens": 7026.0,
+   "rouge1": 0.027531956735496556,
+   "rougeL": 0.02359882005899705,
+   "coverage": 0.00881057268722467
+  },
+  "long": {
+   "docs": 1.0,
+   "tokens": 9897.0,
+   "rouge1": 0.014014014014014016,
+   "rougeL": 0.011344678011344679,
+   "coverage": 0.016771488469601678
+  }
+ },
+ "input_coverage": {
+  "lead_tail": {
+   "content_words": 7.241515037685605,
+   "numbers": 7.6442785298605695
+  },
+  "select": {
+   "content_words": 14.456627394751454,
+   "numbers": 11.41656402471697
+  },
+  "hier_mem": {
+   "content_words": 12.553494613471571,
+   "numbers": 9.88344734160915
+  },
+  "map_reduce": {
+   "content_words": 21.60373285033162,
+   "numbers": 20.487881962817408
+  },
+  "whole document": {
+   "content_words": 90.21715155508124,
+   "numbers": 76.83331393856567
+  }
+ },
+ "train_info": {
+  "best_epoch": 1,
+  "best_val": 0.06531710598740138,
+  "best_dev_loss": 3.759343109745841,
+  "epochs_run": 1,
+  "steps": 4,
+  "train_minutes": 0.009290746847788493,
+  "sec_per_epoch": 0.5574448108673096,
+  "tokens_per_sec": 2742.8724246640318,
+  "peak_mem_gb": 0.879689216
+ }
+}

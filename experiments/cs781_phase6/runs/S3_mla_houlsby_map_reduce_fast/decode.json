@@ -1,0 +1,8 @@
+{
+ "beam": 3,
+ "no_repeat": 3,
+ "rep_penalty": 1.0,
+ "length_penalty": 1.0,
+ "len_scale": 0.7,
+ "reduce_pass": false
+}

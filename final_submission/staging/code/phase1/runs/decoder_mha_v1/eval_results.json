@@ -1,0 +1,23 @@
+{
+  "best_step": 6103,
+  "val_loss": 2.484804285042602,
+  "val_perplexity": 11.998771685924321,
+  "per_source": {
+    "supreme_court": {
+      "val_loss": 3.1839879184472757,
+      "perplexity": 24.142841512281933
+    },
+    "high_courts": {
+      "val_loss": 1.5991167826730697,
+      "perplexity": 4.9486597516314665
+    },
+    "tribunals": {
+      "val_loss": 2.56397867789034,
+      "perplexity": 12.9873872880157
+    },
+    "acts": {
+      "val_loss": 2.5897772097196734,
+      "perplexity": 13.326802190434043
+    }
+  }
+}

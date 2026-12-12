@@ -1,0 +1,21 @@
+{
+  "run_name": "decoder_mha_v1",
+  "architecture": "decoder-only Transformer (RMSNorm, RoPE, SwiGLU, tied embeddings)",
+  "config": {
+    "vocab_size": 32768,
+    "d_model": 576,
+    "n_layer": 10,
+    "n_head": 9,
+    "ffn_hidden": 1536,
+    "max_len": 1024,
+    "dropout": 0.0
+  },
+  "parameters": 58699584,
+  "best_step": 6103,
+  "val_loss": 2.484804285042602,
+  "val_perplexity": 11.998771685924321,
+  "train_tokens": 200000000,
+  "context_length": 1024,
+  "tokenizer_vocab_size": 32768,
+  "quick_test": false
+}

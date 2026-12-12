@@ -1,0 +1,29 @@
+# Model weights and checkpoints (too big for GitHub; list in LEFT_OUT.md)
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.pkl
+*.npz
+*.npy
+checkpoints/
+
+# Course data (gated Hugging Face dataset) and caches built from it
+data/
+data_cache/
+cache/
+
+# Test-set predictions and Codabench upload files
+prediction.json
+test_predictions*.json
+submission*.zip
+
+# Python / OS / Drive clutter
+__pycache__/
+*.pyc
+desktop.ini
+.ipynb_checkpoints/
+
+# Codabench uploads (test-set predictions) and partial test predictions
+submissions/
+test_partial.json

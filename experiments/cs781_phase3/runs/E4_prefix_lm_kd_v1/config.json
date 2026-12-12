@@ -1,0 +1,30 @@
+{
+  "seed": 42,
+  "train_domains": [
+    "CL",
+    "IT"
+  ],
+  "context": "window",
+  "max_cur_tokens": 128,
+  "ctx_tokens": 48,
+  "use_position": true,
+  "n_layers": 5,
+  "bidirectional": true,
+  "random_init": false,
+  "head_dropout": 0.1,
+  "epochs": 6,
+  "patience": 3,
+  "lr_backbone": 5e-05,
+  "lr_head": 0.001,
+  "lr_adapter": 0.0005,
+  "weight_decay": 0.01,
+  "warmup_frac": 0.06,
+  "grad_clip": 1.0,
+  "peft_rank": 8,
+  "peft_alpha": 16,
+  "teacher_run": "F1",
+  "kd_temperature": 2.0,
+  "kd_alpha": 0.5,
+  "backbone": "prefix_lm",
+  "method": "kd"
+}

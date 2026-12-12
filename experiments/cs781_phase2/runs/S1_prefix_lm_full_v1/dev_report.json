@@ -1,0 +1,729 @@
+{
+ "run": "S1_prefix_lm_full_v1",
+ "decode_cfg": {
+  "decode": "viterbi",
+  "harmonize": false,
+  "propagate": false,
+  "labels": "persons"
+ },
+ "macro": {
+  "precision": 0.46434163616090457,
+  "recall": 0.5272447361396922,
+  "f1": 0.48970490197104266
+ },
+ "per_label": {
+  "APP": {
+   "precision": 0.10204081632653061,
+   "recall": 0.07352941176470588,
+   "f1": 0.08547008547008547,
+   "tp": 5.0,
+   "fp": 44.0,
+   "fn": 63.0,
+   "support": 68.0
+  },
+  "RESP": {
+   "precision": 0.23943661971830985,
+   "recall": 0.38636363636363635,
+   "f1": 0.2956521739130435,
+   "tp": 17.0,
+   "fp": 54.0,
+   "fn": 27.0,
+   "support": 44.0
+  },
+  "A.COUNSEL": {
+   "precision": 0.43333333333333335,
+   "recall": 0.5416666666666666,
+   "f1": 0.4814814814814815,
+   "tp": 13.0,
+   "fp": 17.0,
+   "fn": 11.0,
+   "support": 24.0
+  },
+  "R.COUNSEL": {
+   "precision": 0.7307692307692307,
+   "recall": 0.6785714285714286,
+   "f1": 0.7037037037037038,
+   "tp": 19.0,
+   "fp": 7.0,
+   "fn": 9.0,
+   "support": 28.0
+  },
+  "JUDGE": {
+   "precision": 0.4074074074074074,
+   "recall": 0.5641025641025641,
+   "f1": 0.47311827956989244,
+   "tp": 22.0,
+   "fp": 32.0,
+   "fn": 17.0,
+   "support": 39.0
+  },
+  "WIT": {
+   "precision": 0.15789473684210525,
+   "recall": 0.23076923076923078,
+   "f1": 0.18749999999999997,
+   "tp": 3.0,
+   "fp": 16.0,
+   "fn": 10.0,
+   "support": 13.0
+  },
+  "AUTH": {
+   "precision": 0.43243243243243246,
+   "recall": 0.34285714285714286,
+   "f1": 0.3824701195219124,
+   "tp": 48.0,
+   "fp": 63.0,
+   "fn": 92.0,
+   "support": 140.0
+  },
+  "COURT": {
+   "precision": 0.8666666666666667,
+   "recall": 0.8888888888888888,
+   "f1": 0.8776371308016878,
+   "tp": 104.0,
+   "fp": 16.0,
+   "fn": 13.0,
+   "support": 117.0
+  },
+  "STAT": {
+   "precision": 0.6526946107784432,
+   "recall": 0.7218543046357616,
+   "f1": 0.6855345911949686,
+   "tp": 109.0,
+   "fp": 58.0,
+   "fn": 42.0,
+   "support": 151.0
+  },
+  "PREC": {
+   "precision": 0.23316062176165803,
+   "recall": 0.3146853146853147,
+   "f1": 0.26785714285714285,
+   "tp": 45.0,
+   "fp": 148.0,
+   "fn": 98.0,
+   "support": 143.0
+  },
+  "DATE": {
+   "precision": 0.836,
+   "recall": 0.954337899543379,
+   "f1": 0.8912579957356077,
+   "tp": 209.0,
+   "fp": 41.0,
+   "fn": 10.0,
+   "support": 219.0
+  },
+  "CASENO": {
+   "precision": 0.48026315789473684,
+   "recall": 0.6293103448275862,
+   "f1": 0.5447761194029851,
+   "tp": 73.0,
+   "fp": 79.0,
+   "fn": 43.0,
+   "support": 116.0
+  }
+ },
+ "options": [
+  {
+   "decode": "viterbi",
+   "harmonize": true,
+   "propagate": false,
+   "labels": "all",
+   "P": 46.80283805942481,
+   "R": 53.1627853022809,
+   "F1": 49.39026260370799
+  },
+  {
+   "decode": "viterbi",
+   "harmonize": true,
+   "propagate": false,
+   "labels": "persons",
+   "P": 46.30091762112272,
+   "R": 52.91386755336316,
+   "F1": 48.97212608087823
+  },
+  {
+   "decode": "viterbi",
+   "harmonize": false,
+   "propagate": false,
+   "labels": "persons",
+   "P": 46.43416361609046,
+   "R": 52.724473613969224,
+   "F1": 48.97049019710427
+  },
+  {
+   "decode": "viterbi",
+   "harmonize": true,
+   "propagate": true,
+   "labels": "persons",
+   "P": 43.882850292840295,
+   "R": 54.241624763473304,
+   "F1": 47.75988185981058
+  },
+  {
+   "decode": "viterbi",
+   "harmonize": false,
+   "propagate": true,
+   "labels": "persons",
+   "P": 43.835844182470325,
+   "R": 54.05223082407937,
+   "F1": 47.696769047914074
+  },
+  {
+   "decode": "viterbi",
+   "harmonize": true,
+   "propagate": true,
+   "labels": "all",
+   "P": 41.94293210560259,
+   "R": 54.77081687379125,
+   "F1": 46.992821594512876
+  },
+  {
+   "decode": "viterbi",
+   "harmonize": false,
+   "propagate": true,
+   "labels": "all",
+   "P": 41.576303102973775,
+   "R": 54.33250518547956,
+   "F1": 46.61034696143956
+  },
+  {
+   "decode": "argmax",
+   "harmonize": true,
+   "propagate": false,
+   "labels": "all",
+   "P": 32.28475604900172,
+   "R": 44.48569813394875,
+   "F1": 36.90713302658806
+  },
+  {
+   "decode": "argmax",
+   "harmonize": true,
+   "propagate": false,
+   "labels": "persons",
+   "P": 32.10009926016234,
+   "R": 44.48569813394875,
+   "F1": 36.82130609770092
+  },
+  {
+   "decode": "argmax",
+   "harmonize": true,
+   "propagate": true,
+   "labels": "persons",
+   "P": 31.580611793924458,
+   "R": 45.0670204064475,
+   "F1": 36.47415517269716
+  },
+  {
+   "decode": "argmax",
+   "harmonize": false,
+   "propagate": false,
+   "labels": "persons",
+   "P": 31.726852422486946,
+   "R": 44.18807908632971,
+   "F1": 36.435539775031266
+  },
+  {
+   "decode": "argmax",
+   "harmonize": false,
+   "propagate": true,
+   "labels": "persons",
+   "P": 31.2553328673175,
+   "R": 44.769401358828446,
+   "F1": 36.123157993463686
+  },
+  {
+   "decode": "argmax",
+   "harmonize": true,
+   "propagate": true,
+   "labels": "all",
+   "P": 26.924564321118133,
+   "R": 45.347294767847686,
+   "F1": 33.23476376722851
+  },
+  {
+   "decode": "argmax",
+   "harmonize": false,
+   "propagate": true,
+   "labels": "all",
+   "P": 26.41322441515,
+   "R": 45.049675720228635,
+   "F1": 32.78138593556345
+  }
+ ],
+ "error_types": {
+  "boundary": {
+   "APP": 11,
+   "RESP": 6,
+   "A.COUNSEL": 5,
+   "R.COUNSEL": 1,
+   "JUDGE": 11,
+   "WIT": 5,
+   "AUTH": 11,
+   "COURT": 8,
+   "STAT": 19,
+   "PREC": 63,
+   "DATE": 9,
+   "CASENO": 33,
+   "total": 182
+  },
+  "boundary + label": {
+   "APP": 7,
+   "RESP": 3,
+   "A.COUNSEL": 4,
+   "R.COUNSEL": 1,
+   "JUDGE": 1,
+   "WIT": 0,
+   "AUTH": 2,
+   "COURT": 3,
+   "STAT": 1,
+   "PREC": 7,
+   "DATE": 1,
+   "CASENO": 0,
+   "total": 30
+  },
+  "missed": {
+   "APP": 44,
+   "RESP": 7,
+   "A.COUNSEL": 0,
+   "R.COUNSEL": 4,
+   "JUDGE": 5,
+   "WIT": 5,
+   "AUTH": 77,
+   "COURT": 0,
+   "STAT": 22,
+   "PREC": 17,
+   "DATE": 0,
+   "CASENO": 10,
+   "total": 191
+  },
+  "spurious (false positive)": {
+   "APP": 19,
+   "RESP": 34,
+   "A.COUNSEL": 3,
+   "R.COUNSEL": 0,
+   "JUDGE": 13,
+   "WIT": 4,
+   "AUTH": 50,
+   "COURT": 8,
+   "STAT": 31,
+   "PREC": 53,
+   "DATE": 33,
+   "CASENO": 28,
+   "total": 276
+  },
+  "wrong label": {
+   "APP": 1,
+   "RESP": 11,
+   "A.COUNSEL": 2,
+   "R.COUNSEL": 3,
+   "JUDGE": 0,
+   "WIT": 0,
+   "AUTH": 2,
+   "COURT": 2,
+   "STAT": 0,
+   "PREC": 11,
+   "DATE": 0,
+   "CASENO": 0,
+   "total": 32
+  },
+  "total": {
+   "APP": 82,
+   "RESP": 61,
+   "A.COUNSEL": 14,
+   "R.COUNSEL": 9,
+   "JUDGE": 30,
+   "WIT": 14,
+   "AUTH": 142,
+   "COURT": 21,
+   "STAT": 73,
+   "PREC": 151,
+   "DATE": 43,
+   "CASENO": 71,
+   "total": 711
+  }
+ },
+ "confusion": [
+  [
+   "PREC",
+   "CASENO",
+   9
+  ],
+  [
+   "PREC",
+   "RESP",
+   7
+  ],
+  [
+   "RESP",
+   "WIT",
+   7
+  ],
+  [
+   "RESP",
+   "APP",
+   6
+  ],
+  [
+   "COURT",
+   "PREC",
+   5
+  ],
+  [
+   "PREC",
+   "APP",
+   5
+  ],
+  [
+   "R.COUNSEL",
+   "A.COUNSEL",
+   4
+  ],
+  [
+   "APP",
+   "RESP",
+   4
+  ],
+  [
+   "A.COUNSEL",
+   "R.COUNSEL",
+   4
+  ],
+  [
+   "APP",
+   "A.COUNSEL",
+   3
+  ],
+  [
+   "AUTH",
+   "PREC",
+   3
+  ],
+  [
+   "RESP",
+   "AUTH",
+   2
+  ],
+  [
+   "PREC",
+   "STAT",
+   2
+  ],
+  [
+   "PREC",
+   "JUDGE",
+   2
+  ],
+  [
+   "APP",
+   "R.COUNSEL",
+   2
+  ],
+  [
+   "A.COUNSEL",
+   "APP",
+   2
+  ],
+  [
+   "APP",
+   "JUDGE",
+   2
+  ],
+  [
+   "A.COUNSEL",
+   "PREC",
+   1
+  ],
+  [
+   "A.COUNSEL",
+   "RESP",
+   1
+  ],
+  [
+   "DATE",
+   "STAT",
+   1
+  ],
+  [
+   "CASENO",
+   "PREC",
+   1
+  ],
+  [
+   "PREC",
+   "DATE",
+   1
+  ],
+  [
+   "APP",
+   "PREC",
+   1
+  ],
+  [
+   "JUDGE",
+   "RESP",
+   1
+  ],
+  [
+   "PREC",
+   "A.COUNSEL",
+   1
+  ],
+  [
+   "AUTH",
+   "RESP",
+   1
+  ],
+  [
+   "STAT",
+   "AUTH",
+   1
+  ]
+ ],
+ "boundary_shift": [
+  [
+   "start ok",
+   "end early",
+   109
+  ],
+  [
+   "start late",
+   "end ok",
+   53
+  ],
+  [
+   "start late",
+   "end early",
+   27
+  ],
+  [
+   "start ok",
+   "end late",
+   22
+  ],
+  [
+   "start early",
+   "end ok",
+   8
+  ],
+  [
+   "start late",
+   "end late",
+   4
+  ],
+  [
+   "start early",
+   "end early",
+   3
+  ],
+  [
+   "start early",
+   "end late",
+   1
+  ]
+ ],
+ "frequent_false_positives": [
+  [
+   "AUTH",
+   "State Government",
+   15
+  ],
+  [
+   "RESP",
+   "Narayan Jatav",
+   10
+  ],
+  [
+   "STAT",
+   "Railways Act",
+   7
+  ],
+  [
+   "AUTH",
+   "Railways",
+   6
+  ],
+  [
+   "CASENO",
+   "A",
+   6
+  ],
+  [
+   "WIT",
+   "Giniya Devi",
+   6
+  ],
+  [
+   "DATE",
+   "0.",
+   6
+  ],
+  [
+   "PREC",
+   "Niraja Devi",
+   6
+  ],
+  [
+   "APP",
+   "Satralkar",
+   5
+  ],
+  [
+   "RESP",
+   "Jagdamba",
+   5
+  ],
+  [
+   "STAT",
+   "Constitution",
+   4
+  ],
+  [
+   "PREC",
+   "M",
+   4
+  ],
+  [
+   "COURT",
+   "High Courts",
+   4
+  ],
+  [
+   "STAT",
+   "Railways Act, 1890",
+   4
+  ],
+  [
+   "AUTH",
+   "Railway Administration",
+   4
+  ],
+  [
+   "PREC",
+   "Denning",
+   4
+  ],
+  [
+   "PREC",
+   "Dadhe",
+   4
+  ],
+  [
+   "STAT",
+   "Motor Vehicles Act",
+   4
+  ],
+  [
+   "PREC",
+   "State of M.P.",
+   3
+  ],
+  [
+   "CASENO",
+   "PL",
+   3
+  ],
+  [
+   "CASENO",
+   "SCC",
+   3
+  ],
+  [
+   "PREC",
+   "Allahabad High Court",
+   3
+  ],
+  [
+   "APP",
+   "440",
+   3
+  ],
+  [
+   "CASENO",
+   "S",
+   3
+  ],
+  [
+   "STAT",
+   "Constitutional",
+   3
+  ],
+  [
+   "JUDGE",
+   "KRISHNAIYER,",
+   2
+  ],
+  [
+   "STAT",
+   "Constitution of India",
+   2
+  ],
+  [
+   "A.COUNSEL",
+   "Purohit",
+   2
+  ],
+  [
+   "AUTH",
+   "Board",
+   2
+  ],
+  [
+   "AUTH",
+   "Conservator of Forests",
+   2
+  ]
+ ],
+ "position": {
+  "header (first 5%)": {
+   "gold": 181.0,
+   "P": 51.42857142857142,
+   "R": 59.66850828729282,
+   "F1": 55.24296675191816
+  },
+  "5–50%": {
+   "gold": 538.0,
+   "P": 53.64667747163695,
+   "R": 61.52416356877324,
+   "F1": 57.31601731601731
+  },
+  "50–100%": {
+   "gold": 383.0,
+   "P": 54.93975903614457,
+   "R": 59.530026109660575,
+   "F1": 57.14285714285714
+  }
+ },
+ "schemes": {
+  "strict": {
+   "P": 53.70370370370371,
+   "R": 60.526315789473685,
+   "F1": 56.91126279863481
+  },
+  "exact": {
+   "P": 56.28019323671497,
+   "R": 63.43012704174229,
+   "F1": 59.641638225255974
+  },
+  "ent_type": {
+   "P": 68.11594202898551,
+   "R": 76.76950998185119,
+   "F1": 72.18430034129693
+  },
+  "partial": {
+   "P": 64.65378421900161,
+   "R": 72.86751361161524,
+   "F1": 68.51535836177474
+  }
+ },
+ "train_info": {
+  "best_epoch": 6,
+  "best_dev_f1": 0.48970490197104266,
+  "best_dev_p": 0.46434163616090457,
+  "best_dev_r": 0.5272447361396922,
+  "epochs_run": 11,
+  "steps": 2156,
+  "train_minutes": 4.991454903284708,
+  "sec_per_epoch": 27.22611765428023,
+  "tokens_per_sec": 29498.34497862228,
+  "peak_mem_gb": 2.909188608
+ }
+}

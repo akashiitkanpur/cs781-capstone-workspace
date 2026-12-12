@@ -1,0 +1,24 @@
+[
+ {
+  "epoch": 1,
+  "step": 4,
+  "train_ce": 4.107951760292053,
+  "train_loss": 4.107951760292053,
+  "dev_loss": 3.759343109745841,
+  "dev_rouge1": 0.06531710598740138,
+  "dev_rougeL": 0.061301041730373276,
+  "dev_redundancy": 0.09090909090909088,
+  "dev_coverage": 0.022104332449160036,
+  "dev_number_recall": 0.0,
+  "dev_number_support": 0.0,
+  "dev_copy_rate": 0.016666666666666666,
+  "dev_words": 23.0,
+  "dev_ref_words": 398.0,
+  "lr": 0.0,
+  "train_sec": 0.5574448108673096,
+  "eval_sec": 11.069324731826782,
+  "tokens_per_sec": 2742.8724246640318,
+  "skipped_batches": 0,
+  "peak_mem_gb": 0.879689216
+ }
+]

@@ -1,0 +1,3 @@
+[submodule "cs781-capstone"]
+	path = cs781-capstone
+	url = https://github.com/akashiitkanpur/cs781-capstone.git

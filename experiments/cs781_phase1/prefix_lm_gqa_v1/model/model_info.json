@@ -1,0 +1,22 @@
+{
+  "run_name": "prefix_lm_gqa_v1",
+  "architecture": "prefix-LM Transformer with GQA 9q/3kv (bidirectional prompt, causal continuation; RMSNorm, RoPE, SwiGLU, tied embeddings)",
+  "config": {
+    "vocab_size": 32768,
+    "d_model": 576,
+    "n_layer": 10,
+    "n_head": 9,
+    "ffn_hidden": 1536,
+    "max_len": 1024,
+    "dropout": 0.0,
+    "n_kv_head": 3
+  },
+  "parameters": 54275904,
+  "best_step": 6103,
+  "val_loss": 2.6419558862021075,
+  "val_perplexity": 14.04063866049183,
+  "train_tokens": 200000000,
+  "context_length": 1024,
+  "tokenizer_vocab_size": 32768,
+  "quick_test": false
+}
