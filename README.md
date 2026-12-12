@@ -6,10 +6,11 @@ I pretrained a **58.7M-parameter language model from scratch** on 200M tokens of
 adapted it to **six legal NLP tasks**, released all seven models in standard Hugging Face formats, and
 built a **legal assistant** that runs the six task models on a judgment and lets you chat about it.
 
-| | |
-|---|---|
-| ![Legal assistant: overview of an analysed judgment](docs/assistant_overview.jpg) | ![Legal assistant: chat about the judgment](docs/assistant_chat.jpg) |
-| The assistant's overview of a Supreme Court judgment: predicted outcome, summary, the court's ruling, key people | Asking questions about the same judgment (phi4-mini running locally) |
+![Legal assistant: overview of an analysed judgment](docs/assistant_overview.jpg)
+*The assistant's overview of a Supreme Court judgment: predicted outcome, summary, the court's ruling, key people.*
+
+![Legal assistant: chat about the judgment](docs/assistant_chat.jpg)
+*Asking a question about the same judgment (phi4-mini running locally).*
 
 ## At a glance
 
