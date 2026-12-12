@@ -7,5 +7,9 @@
   "pad_token": "<pad>",
   "split_special_tokens": true,
   "tokenizer_class": "PreTrainedTokenizerFast",
-  "unk_token": "<unk>"
+  "unk_token": "<unk>",
+  "model_input_names": [
+    "input_ids",
+    "attention_mask"
+  ]
 }

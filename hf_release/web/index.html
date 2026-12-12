@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indian Legal LM 58M — in-browser demo</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e2e2e0;
+    --accent: #3b4cca; --accent-hover: #2f3db0; --gen: #1d1d1f; --prompt: #8a8a90; --warn-bg: #fff6e5; --warn-line: #f0d9a8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416; --panel: #1d1d20; --text: #ececee; --muted: #9a9aa2; --line: #2e2e33;
+      --accent: #7b8cff; --accent-hover: #93a1ff; --gen: #ececee; --prompt: #7d7d85; --warn-bg: #2a2416; --warn-line: #4a3f22;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .lede { color: var(--muted); margin: 0 0 14px; max-width: 760px; }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px;
+          padding: 10px 14px; margin-bottom: 20px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 18px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 150px; resize: vertical; padding: 10px 12px; border-radius: 8px;
+             border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+  .chip { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 999px;
+          padding: 4px 11px; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  .buttons { display: flex; gap: 10px; }
+  button.primary, button.secondary { border-radius: 8px; padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #output { margin-top: 16px; min-height: 180px; white-space: pre-wrap; padding: 12px; border-radius: 8px;
+            border: 1px solid var(--line); background: var(--bg); }
+  #output .p { color: var(--prompt); }
+  #output .g { color: var(--gen); }
+  .status { color: var(--muted); font-size: 13px; margin-top: 8px; min-height: 20px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 8px; display: none; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .ctl { margin-bottom: 16px; }
+  .ctl .row { display: flex; justify-content: space-between; font-size: 14px; }
+  .ctl .row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--text); padding: 7px 8px; font: inherit; font-size: 14px; cursor: pointer; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .meta { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+  .meta a { color: var(--accent); }
+  .sampling-only.off { opacity: .45; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚖️ Indian Legal LM 58M</h1>
+  <p class="lede">A 58.7M-parameter language model trained <b>from scratch</b> on 200M tokens of Indian legal text
+    (Supreme Court and High Court judgments, tribunal orders and Acts). Start a legal passage and it writes what might
+    come next. The model runs <b>entirely in your browser</b>: nothing you type leaves your device.</p>
+  <div class="warn"><b>Not legal advice.</b> The model often invents section numbers, case names, dates and holdings
+    that sound plausible. It continues text; it does not answer questions or follow instructions.</div>
+
+  <div class="grid">
+    <section class="panel">
+      <label for="prompt">Legal passage to continue</label>
+      <textarea id="prompt" placeholder="The appellant filed a writ petition under Article 226 ..."></textarea>
+      <div class="examples" id="examples"></div>
+      <div class="buttons">
+        <button class="primary" id="run" disabled>Loading model…</button>
+        <button class="secondary" id="stop" disabled>Stop</button>
+        <button class="secondary" id="clear">Clear</button>
+      </div>
+      <div class="bar" id="bar"><div></div></div>
+      <div class="status" id="status">Downloading the model (about 79 MB, cached after the first visit)…</div>
+      <div id="output"><span class="p"></span><span class="g"></span></div>
+    </section>
+
+    <aside class="panel">
+      <div class="ctl">
+        <label>Decoding</label>
+        <div class="seg" id="mode">
+          <button data-mode="greedy" class="on">Best (greedy)</button>
+          <button data-mode="sample">Creative (sampling)</button>
+        </div>
+        <div class="hint">Greedy gave the best scores in the competition; sampling gives varied text.</div>
+      </div>
+      <div class="ctl"><div class="row"><span>Max new tokens</span><span id="maxv">128</span></div>
+        <input type="range" id="max" min="16" max="256" step="8" value="128"></div>
+      <div class="ctl"><div class="row"><span>Repetition penalty</span><span id="repv">1.15</span></div>
+        <input type="range" id="rep" min="1" max="1.5" step="0.05" value="1.15"></div>
+      <div class="ctl sampling-only off"><div class="row"><span>Temperature</span><span id="tempv">0.70</span></div>
+        <input type="range" id="temp" min="0.1" max="1.5" step="0.05" value="0.7"></div>
+      <div class="ctl sampling-only off"><div class="row"><span>Top-p</span><span id="topv">0.90</span></div>
+        <input type="range" id="top" min="0.5" max="1" step="0.05" value="0.9"></div>
+      <div class="meta">
+        Model: <a href="https://huggingface.co/akashiitkanpur/indian-legal-lm-58m" target="_blank" rel="noopener">akashiitkanpur/indian-legal-lm-58m</a><br>
+        Code: <a href="https://github.com/akashiitkanpur/cs781-capstone" target="_blank" rel="noopener">GitHub</a><br>
+        Runs with <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener">transformers.js</a>
+        on an 8-bit version of the model (validation perplexity 8.43 vs 8.36 at full precision on the same sample).
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script type="module">
+import {
+  AutoTokenizer, AutoModelForCausalLM, TextStreamer, InterruptableStoppingCriteria, Tensor, env,
+} from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+
+const MODEL = "indian-legal-lm-58m";
+const CONTEXT = 1024;
+env.allowRemoteModels = false;
+env.allowLocalModels = true;
+env.localModelPath = new URL("./models/", location.href).pathname;   // must be a path, not a full URL, in transformers.js 4.x
+env.backends.onnx.wasm.proxy = true;          // run inference off the main thread so the page stays responsive
+
+const EXAMPLES = [
+  ["Writ petition", "The appellant filed a writ petition under Article 226 of the Constitution of India challenging the order of the District Collector, contending that"],
+  ["Statute", "(1) Every application under sub-section (2) of section 12 shall be made in the prescribed form and shall be accompanied by"],
+  ["Criminal case", "The prosecution case, in brief, is that on the night of the incident the accused, armed with a lathi, entered the house of the complainant and"],
+  ["Income tax", "The assessee filed its return of income for the assessment year 2014-15 declaring a total income of Rs. 12,45,000. The Assessing Officer, however,"],
+  ["Appeal", "Heard learned counsel for the parties. The short question which arises for consideration in this appeal is whether"],
+];
+
+const $ = (id) => document.getElementById(id);
+const promptEl = $("prompt"), runBtn = $("run"), stopBtn = $("stop"), statusEl = $("status");
+const outP = document.querySelector("#output .p"), outG = document.querySelector("#output .g");
+const bar = $("bar"), barFill = bar.firstElementChild;
+let mode = "greedy";
+
+for (const [name, text] of EXAMPLES) {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = name; b.title = text;
+  b.onclick = () => { promptEl.value = text; promptEl.focus(); };
+  $("examples").append(b);
+}
+for (const [id, fmt] of [["max", (v) => v], ["rep", (v) => (+v).toFixed(2)], ["temp", (v) => (+v).toFixed(2)], ["top", (v) => (+v).toFixed(2)]]) {
+  const el = $(id), out = $(id + "v");
+  el.oninput = () => (out.textContent = fmt(el.value));
+}
+$("mode").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  mode = b.dataset.mode;
+  for (const x of $("mode").children) x.classList.toggle("on", x === b);
+  for (const x of document.querySelectorAll(".sampling-only")) x.classList.toggle("off", mode !== "sample");
+};
+$("clear").onclick = () => { promptEl.value = ""; outP.textContent = ""; outG.textContent = ""; statusEl.textContent = ""; };
+
+// ---------------------------------------------------------------- load model
+const files = {};
+function progress(p) {
+  if (p.status === "progress" && p.total) {
+    files[p.file] = [p.loaded, p.total];
+    const [l, t] = Object.values(files).reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]);
+    bar.style.display = "block";
+    barFill.style.width = `${(100 * l / t).toFixed(1)}%`;
+    statusEl.textContent = `Downloading the model: ${(l / 1e6).toFixed(1)} / ${(t / 1e6).toFixed(1)} MB (cached after the first visit)`;
+  }
+}
+
+let tokenizer, model;
+try {
+  tokenizer = await AutoTokenizer.from_pretrained(MODEL);
+  model = await AutoModelForCausalLM.from_pretrained(MODEL, { dtype: "q8", device: "wasm", progress_callback: progress });
+  bar.style.display = "none";
+  statusEl.textContent = "Model ready. Pick an example or type a passage, then press Continue (or Ctrl+Enter).";
+  runBtn.disabled = false; runBtn.textContent = "Continue";
+} catch (err) {
+  console.error(err);
+  statusEl.textContent = "Could not load the model in this browser: " + err.message;
+  runBtn.textContent = "Unavailable";
+}
+
+// ---------------------------------------------------------------- generate
+const stopper = new InterruptableStoppingCriteria();
+stopBtn.onclick = () => stopper.interrupt();
+promptEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !runBtn.disabled) run(); });
+runBtn.onclick = run;
+
+async function run() {
+  const text = promptEl.value.trim();
+  if (!text) { statusEl.textContent = "Type or pick a legal passage first."; return; }
+  const maxNew = +$("max").value;
+  let ids = tokenizer.encode(text, { add_special_tokens: false });
+  const budget = CONTEXT - maxNew;
+  let note = `Prompt: ${ids.length} tokens.`;
+  if (ids.length > budget) {
+    note = `Prompt was ${ids.length} tokens; only the last ${budget} were used (context is ${CONTEXT}).`;
+    ids = ids.slice(-budget);
+  }
+  const input_ids = new Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, ids.length]);
+  const attention_mask = new Tensor("int64", new BigInt64Array(ids.length).fill(1n), [1, ids.length]);
+
+  outP.textContent = text.length > 600 ? "…" + text.slice(-600) : text;
+  outG.textContent = "";
+  runBtn.disabled = true; stopBtn.disabled = false;
+  statusEl.textContent = "Generating…";
+  stopper.reset();
+
+  let n = 0;
+  const t0 = performance.now();
+  const streamer = new TextStreamer(tokenizer, {
+    skip_prompt: true, skip_special_tokens: true,
+    callback_function: (s) => { outG.textContent += s; },
+    token_callback_function: () => { n++; statusEl.textContent = `Generating… ${n} tokens`; },
+  });
+  const opts = {
+    input_ids, attention_mask, max_new_tokens: maxNew, streamer, stopping_criteria: stopper,
+    repetition_penalty: +$("rep").value, no_repeat_ngram_size: 4,
+  };
+  if (mode === "sample") Object.assign(opts, { do_sample: true, temperature: +$("temp").value, top_p: +$("top").value });
+  else opts.do_sample = false;
+
+  try {
+    await model.generate(opts);
+    const secs = (performance.now() - t0) / 1000;
+    statusEl.textContent = `${note} Generated ${n} tokens in ${secs.toFixed(1)} s (${(n / secs).toFixed(1)} tokens/s).`;
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = "Generation failed: " + err.message;
+  } finally {
+    runBtn.disabled = false; stopBtn.disabled = true;
+  }
+}
+</script>
+</body>
+</html>

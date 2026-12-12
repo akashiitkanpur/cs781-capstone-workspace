@@ -110,5 +110,6 @@ difference 0.0), identical validation loss and identical greedy generations.
 
 ## Links
 
+- Try it in your browser (runs locally with transformers.js): https://huggingface.co/spaces/akashiitkanpur/indian-legal-lm-58m-demo
 - Code for all seven phases (pretraining and fine-tuning): https://github.com/akashiitkanpur/cs781-capstone
 - Training data: [`Exploration-Lab/CS-781-Capstone`](https://huggingface.co/datasets/Exploration-Lab/CS-781-Capstone) (gated)

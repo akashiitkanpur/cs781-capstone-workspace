@@ -3,6 +3,7 @@
 *.pth
 *.bin
 *.safetensors
+*.onnx
 *.pkl
 *.npz
 *.npy

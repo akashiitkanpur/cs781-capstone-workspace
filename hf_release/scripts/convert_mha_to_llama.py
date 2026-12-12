@@ -28,13 +28,13 @@ BYTE_OFFSET = 4
 #   [^\W\d_]        = letters + non-decimal numerics = [\p{L}\p{Nl}\p{No}]
 #   [^\s\w]|_       = not whitespace, letter or number (underscore falls in here too)
 #   Python \s       = Unicode White_Space plus the separators U+001C..U+001F
-WS = r"[\s\x{1c}-\x{1f}]"
-NOT_WS = r"[^\s\x{1c}-\x{1f}]"
+WS = r"[\s\x1c-\x1f]"
+NOT_WS = r"[^\s\x1c-\x1f]"
 PATTERN = (
     r"['’](?:s|t|re|ve|m|ll|d)"
     r"| ?[\p{L}\p{Nl}\p{No}]+"
     r"| ?\p{Nd}+"
-    r"| ?[^\s\x{1c}-\x{1f}\p{L}\p{Nd}\p{Nl}\p{No}]+"
+    r"| ?[^\s\x1c-\x1f\p{L}\p{Nd}\p{Nl}\p{No}]+"
     rf"|{WS}+(?!{NOT_WS})"
     rf"|{WS}+"
 )
@@ -163,6 +163,7 @@ def main(src_dir, out_dir):
     with open(tc_path, encoding="utf-8") as fh:
         tc = json.load(fh)
     tc["tokenizer_class"] = "PreTrainedTokenizerFast"
+    tc["model_input_names"] = ["input_ids", "attention_mask"]   # no token_type_ids (4.x generate() rejects them)
     with open(tc_path, "w", encoding="utf-8") as fh:
         json.dump(tc, fh, indent=2)
     shutil.copy(os.path.join(src_dir, "model_info.json"), os.path.join(out_dir, "training_info.json"))
