@@ -58,6 +58,19 @@ directly (2026-12-12):
 | Statutes, 100 dev cases | Same statute list on 100/100; micro-F1 0.548 either way |
 | Similar cases, all 118 dev queries vs the 1,023-case library | F1@7 0.321 (the model's dev score with BM25 fusion: 0.319) |
 
+`python evaluate_chat.py` asks the chat 4 factual questions on 25 dev judgments and scores the answers
+against facts stated in each judgment (phi4-mini, 2026-12-12):
+
+| Question | phi4-mini chat | Page without chat |
+|---|---|---|
+| Was the appeal allowed or dismissed? (25) | 100% | 96% (outcome model) |
+| Which judge delivered the judgment? (25) | 100% | 60% (entity list) |
+| Who was counsel for the appellant? (24) | 96% | 96% (entity list) |
+| Which Act is mainly discussed? (11) | 64% by strict match; most misses were naming a closely related Act, or a weak reference answer | 100% (somewhere in the statute list) |
+
+Answers took 11–18 seconds each. These are factual look-up questions; "why" questions that need reasoning
+were not scored.
+
 On a CPU, everything except the summary takes about 15–20 seconds per judgment; the summary adds 2–3 minutes.
 
 ## Limits
