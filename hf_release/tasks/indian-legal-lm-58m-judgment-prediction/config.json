@@ -1,0 +1,41 @@
+{
+  "architectures": [
+    "LegalLMForCaseClassification"
+  ],
+  "attention": "mha",
+  "auto_map": {
+    "AutoConfig": "modeling_legal_lm.LegalLMConfig",
+    "AutoModel": "modeling_legal_lm.LegalLMForCaseClassification"
+  },
+  "bidirectional": true,
+  "bos_token_id": 2,
+  "chunk_len": 512,
+  "d_model": 576,
+  "decision_threshold": 0.38,
+  "dtype": "float32",
+  "eos_token_id": 3,
+  "ffn_hidden": 1536,
+  "head_chars": 10000,
+  "id2label": {
+    "0": "rejected",
+    "1": "accepted"
+  },
+  "keep_head_tokens": 2048,
+  "keep_tail_tokens": 6144,
+  "label2id": {
+    "accepted": 1,
+    "rejected": 0
+  },
+  "max_len": 1024,
+  "model_type": "legal_lm",
+  "n_chunks": 4,
+  "n_head": 9,
+  "n_layer": 10,
+  "pad_token_id": 0,
+  "rms_eps": 1e-06,
+  "rope_base": 10000.0,
+  "tail_chars": 50000,
+  "transformers_version": "5.27.1",
+  "unk_token_id": 1,
+  "vocab_size": 32768
+}

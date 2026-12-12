@@ -25,6 +25,24 @@ The Phase 1 MHA decoder (`decoder_mha_v1`, 58.7M parameters), released as a stan
     validation loss and greedy generation all match exactly).
   - `verify_onnx.py`: compares the ONNX exports with PyTorch.
 
+## Task models (Phases 2–7)
+
+Each phase's best run is packaged as its own Hub repo, loadable with `trust_remote_code=True`. The
+backbone runs bidirectionally, so these are not standard Llama models. They all share
+`tasks/common/modeling_legal_lm.py`, which is copied into each repo.
+
+| Phase | Repo | Status |
+|---|---|---|
+| 4 Judgment prediction | [`indian-legal-lm-58m-judgment-prediction`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-judgment-prediction) | Uploaded (private). Dev check: 2,511 cases, max probability difference 0.0012, Macro-F1 0.7403 = original |
+| 2 NER, 3 Rhetorical roles, 7 Prior case retrieval | — | Next |
+| 5 Statute identification (MLA) | — | Planned |
+| 6 Summarisation (MLA) | — | Planned |
+
+```powershell
+python scripts/convert_task_model.py p4 tasks/indian-legal-lm-58m-judgment-prediction
+python scripts/verify_task_model.py p4 tasks/indian-legal-lm-58m-judgment-prediction
+```
+
 ## Rebuilding
 
 ```powershell
