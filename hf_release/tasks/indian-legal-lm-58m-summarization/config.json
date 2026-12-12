@@ -1,0 +1,47 @@
+{
+  "adapter_bottleneck": 48,
+  "architectures": [
+    "LegalLMForSummarization"
+  ],
+  "attention": "mla",
+  "auto_map": {
+    "AutoConfig": "modeling_legal_lm.LegalLMConfig",
+    "AutoModel": "modeling_legal_lm.LegalLMForSummarization"
+  },
+  "beam": 3,
+  "beam_length_penalty": 1.0,
+  "bidirectional": false,
+  "bos_token_id": 2,
+  "cue_ids": [
+    14,
+    14,
+    27330,
+    62,
+    14
+  ],
+  "d_model": 576,
+  "dtype": "float32",
+  "eos_token_id": 3,
+  "ffn_hidden": 1536,
+  "kv_latent_dim": 128,
+  "len_scale": 0.7,
+  "map_cap": 192,
+  "map_chunk_tokens": 768,
+  "map_max_chunks": 10,
+  "max_len": 1024,
+  "model_type": "legal_lm",
+  "n_head": 9,
+  "n_layer": 10,
+  "no_repeat": 3,
+  "overlap_sents": 1,
+  "pad_token_id": 0,
+  "r_med": 0.2132380594208349,
+  "rms_eps": 1e-06,
+  "rope_base": 10000.0,
+  "rope_dim": 32,
+  "tgt_q10": 344,
+  "tgt_q90": 1783,
+  "transformers_version": "5.27.1",
+  "unk_token_id": 1,
+  "vocab_size": 32768
+}

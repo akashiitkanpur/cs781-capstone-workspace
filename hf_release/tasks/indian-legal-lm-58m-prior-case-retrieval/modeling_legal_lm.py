@@ -22,10 +22,12 @@ class LegalLMConfig(PretrainedConfig):
 
     def __init__(self, vocab_size=32768, d_model=576, n_layer=10, n_head=9, ffn_hidden=1536, max_len=1024,
                  attention="mha", bidirectional=True, rms_eps=1e-6, rope_base=10000.0,
+                 kv_latent_dim=128, rope_dim=32, adapter_bottleneck=0,
                  pad_token_id=0, unk_token_id=1, bos_token_id=2, eos_token_id=3, **kwargs):
         self.vocab_size, self.d_model, self.n_layer, self.n_head = vocab_size, d_model, n_layer, n_head
         self.ffn_hidden, self.max_len, self.attention, self.bidirectional = ffn_hidden, max_len, attention, bidirectional
         self.rms_eps, self.rope_base, self.unk_token_id = rms_eps, rope_base, unk_token_id
+        self.kv_latent_dim, self.rope_dim, self.adapter_bottleneck = kv_latent_dim, rope_dim, adapter_bottleneck
         super().__init__(pad_token_id=pad_token_id, bos_token_id=bos_token_id, eos_token_id=eos_token_id, **kwargs)
 
 
@@ -56,22 +58,71 @@ def apply_rope(x, cos, sin):
 
 
 class MHAttention(nn.Module):
+    """Multi-head attention with a fused qkv projection (Phase 1 MHA decoder)."""
+
     def __init__(self, cfg):
         super().__init__()
         self.n_head, self.head_dim = cfg.n_head, cfg.d_model // cfg.n_head
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.proj = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
 
-    def forward(self, x, cos, sin, mask):
+    def forward(self, x, cos, sin, mask=None, cache=None, causal=False):
         B, T, C = x.shape
         q, k, v = self.qkv(x).split(C, dim=-1)
         q, k, v = (t.view(B, T, self.n_head, self.head_dim).transpose(1, 2) for t in (q, k, v))
         q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)
-        y = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
-        return self.proj(y.transpose(1, 2).reshape(B, T, C))
+        if cache is not None:
+            k, v = torch.cat([cache[0], k], dim=2), torch.cat([cache[1], v], dim=2)
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=causal)
+        return self.proj(y.transpose(1, 2).reshape(B, T, C)), (k, v)
 
 
-ATTENTION = {"mha": MHAttention}
+class MLAttention(nn.Module):
+    """Multi-head latent attention (Phase 1 MLA decoder): keys and values are rebuilt from a small latent
+    (`kv_latent_dim`), and RoPE acts on separate `rope_dim` dimensions with one shared rotary key per token."""
+
+    def __init__(self, cfg):
+        super().__init__()
+        d, H = cfg.d_model, cfg.n_head
+        self.n_head, self.head_dim, self.rope_dim = H, d // H, cfg.rope_dim
+        self.w_q = nn.Linear(d, H * (self.head_dim + cfg.rope_dim), bias=False)
+        self.w_dkv = nn.Linear(d, cfg.kv_latent_dim, bias=False)
+        self.kv_norm = RMSNorm(cfg.kv_latent_dim, cfg.rms_eps)
+        self.w_uk = nn.Linear(cfg.kv_latent_dim, d, bias=False)
+        self.w_uv = nn.Linear(cfg.kv_latent_dim, d, bias=False)
+        self.w_kr = nn.Linear(d, cfg.rope_dim, bias=False)
+        self.proj = nn.Linear(d, d, bias=False)
+
+    def forward(self, x, cos, sin, mask=None, cache=None, causal=False):
+        B, T, C = x.shape
+        H, hd, rd = self.n_head, self.head_dim, self.rope_dim
+        q = self.w_q(x).view(B, T, H, hd + rd).transpose(1, 2)
+        q_nope, q_rope = q.split([hd, rd], dim=-1)
+        q = torch.cat([q_nope, apply_rope(q_rope, cos, sin)], dim=-1)
+        c_kv = self.kv_norm(self.w_dkv(x))
+        k_rope = apply_rope(self.w_kr(x).unsqueeze(1), cos, sin)
+        if cache is not None:
+            c_kv, k_rope = torch.cat([cache[0], c_kv], dim=1), torch.cat([cache[1], k_rope], dim=2)
+        S = c_kv.shape[1]
+        k_nope = self.w_uk(c_kv).view(B, S, H, hd).transpose(1, 2)
+        v = self.w_uv(c_kv).view(B, S, H, hd).transpose(1, 2)
+        k = torch.cat([k_nope, k_rope.expand(B, H, S, rd)], dim=-1)
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=causal)
+        return self.proj(y.transpose(1, 2).reshape(B, T, C)), (c_kv, k_rope)
+
+
+ATTENTION = {"mha": MHAttention, "mla": MLAttention}
+
+
+class BottleneckAdapter(nn.Module):
+    """Houlsby adapter: y + up(silu(down(y)))."""
+
+    def __init__(self, d, m):
+        super().__init__()
+        self.down, self.up = nn.Linear(d, m), nn.Linear(m, d)
+
+    def forward(self, y):
+        return y + self.up(F.silu(self.down(y)))
 
 
 class SwiGLU(nn.Module):
@@ -92,6 +143,15 @@ class Block(nn.Module):
         self.attn = ATTENTION[cfg.attention](cfg)
         self.norm2 = RMSNorm(cfg.d_model, cfg.rms_eps)
         self.ffn = SwiGLU(cfg.d_model, cfg.ffn_hidden)
+        if cfg.adapter_bottleneck:                                            # Houlsby adapters (Phase 6)
+            self.ad_attn = BottleneckAdapter(cfg.d_model, cfg.adapter_bottleneck)
+            self.ad_ffn = BottleneckAdapter(cfg.d_model, cfg.adapter_bottleneck)
+
+    def forward(self, x, cos, sin, mask=None, cache=None, causal=False):
+        a, new = self.attn(self.norm1(x), cos, sin, mask, cache, causal)
+        x = x + (self.ad_attn(a) if hasattr(self, "ad_attn") else a)
+        f = self.ffn(self.norm2(x))
+        return x + (self.ad_ffn(f) if hasattr(self, "ad_ffn") else f), new
 
 
 class Backbone(nn.Module):
@@ -106,11 +166,12 @@ class Backbone(nn.Module):
         self._rope = None          # built on first use: buffers made in __init__ stay empty when transformers
                                    # creates the model on the "meta" device before loading the weights
 
-    def rope(self, T, device):
-        if self._rope is None or self._rope[0].device != device:
-            cos, sin = rope_tables(self.cfg.max_len, self.cfg.d_model // self.cfg.n_head, self.cfg.rope_base)
+    def rope(self, T, device, start=0):
+        if self._rope is None or self._rope[0].device != device or self._rope[0].shape[0] < start + T:
+            dim = self.cfg.rope_dim if self.cfg.attention == "mla" else self.cfg.d_model // self.cfg.n_head
+            cos, sin = rope_tables(max(self.cfg.max_len, start + T), dim, self.cfg.rope_base)
             self._rope = (cos.to(device), sin.to(device))
-        return self._rope[0][:T], self._rope[1][:T]
+        return self._rope[0][start:start + T], self._rope[1][start:start + T]
 
     def forward(self, input_ids, attention_mask):
         B, T = input_ids.shape
@@ -120,8 +181,7 @@ class Backbone(nn.Module):
             mask = mask & torch.ones(T, T, dtype=torch.bool, device=input_ids.device).tril()
         x = self.tok_emb(input_ids)
         for blk in self.blocks:
-            x = x + blk.attn(blk.norm1(x), cos, sin, mask)
-            x = x + blk.ffn(blk.norm2(x))
+            x, _ = blk(x, cos, sin, mask)
         return self.norm(x)
 
 
@@ -567,3 +627,330 @@ class LegalLMForCaseRetrieval(LegalLMPreTrainedModel):
         ok = torch.isfinite(zd) & torch.isfinite(zb)
         mix = alpha * torch.where(ok, zd, 0.0) + (1 - alpha) * torch.where(ok, zb, 0.0)
         return torch.where(ok, mix, torch.tensor(float("-inf")))
+
+
+# ============================================================================ Phase 5: statute identification
+def _spread_chunks(ids, length, k, unk_id):
+    """Cut token ids into `length`-token chunks (the last one ends at the end); keep at most k, evenly spread."""
+    if len(ids) == 0:
+        ids = [unk_id]
+    starts = [0] if len(ids) <= length else list(range(0, len(ids) - length, length)) + [len(ids) - length]
+    if len(starts) > k:
+        idx = np.linspace(0, len(starts) - 1, k).round().astype(int)
+        starts = [starts[i] for i in sorted(set(idx.tolist()))]
+    return [list(ids[s:s + length]) for s in starts]
+
+
+class LegalLMForStatuteIdentification(LegalLMPreTrainedModel):
+    """Statute identifier (Phase 5, LSI): which statutes (of `num_labels` known IDs) apply to a case.
+
+    The case (texts over `max_chars` keep their first 2/3 and last 1/3) is cut into `chunk_len`-token
+    chunks, of which up to `max_chunks` evenly spread ones are read. Each chunk is mean-pooled; the chunks
+    are combined by mean and max, and a linear head gives one independent probability per statute. A
+    statute is predicted when its probability reaches its threshold (`thresholds`, tuned on dev).
+    """
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.backbone = Backbone(config)
+        self.head = nn.Linear(2 * config.d_model, config.num_labels)
+        self.post_init()
+
+    def forward(self, input_ids, tok_mask, chunk_mask, labels=None):
+        B, K, T = input_ids.shape
+        flat_ids, flat_mask = input_ids[chunk_mask], tok_mask[chunk_mask]
+        h = self.backbone(flat_ids, flat_mask)
+        m = flat_mask.unsqueeze(-1).to(h.dtype)
+        vecs = h.new_zeros(B, K, h.shape[-1])
+        vecs[chunk_mask] = (h * m).sum(1) / m.sum(1).clamp(min=1)
+        cm = chunk_mask.unsqueeze(-1)
+        mean = (vecs * cm).sum(1) / cm.sum(1).clamp(min=1)
+        mx = vecs.masked_fill(~cm, -1e4).max(1).values
+        logits = self.head(torch.cat([mean, mx], dim=-1)).float()
+        out = {"logits": logits}
+        if labels is not None:
+            out["loss"] = F.binary_cross_entropy_with_logits(logits, labels.float())
+        return out
+
+    def shorten(self, text):
+        c = self.config.max_chars
+        if len(text) <= c:
+            return text
+        head = 2 * c // 3
+        return text[:head] + "\n...\n" + text[-(c - head):]
+
+    def case_chunks(self, text, tokenizer):
+        return _spread_chunks(_ids(tokenizer, self.shorten(text)), self.config.chunk_len, self.config.max_chunks,
+                              self.config.unk_token_id)
+
+    @torch.no_grad()
+    def predict_proba(self, chunk_lists, batch_size=8):
+        """chunk token ids per case -> probabilities [N, num_labels]."""
+        self.eval()
+        out, dev = [], self._device()
+        for a in range(0, len(chunk_lists), batch_size):
+            part = chunk_lists[a:a + batch_size]
+            k, T = max(len(c) for c in part), max(len(x) for c in part for x in c)
+            ids = torch.full((len(part), k, T), self.config.pad_token_id, dtype=torch.long)
+            tm = torch.zeros(len(part), k, T, dtype=torch.bool)
+            cm = torch.zeros(len(part), k, dtype=torch.bool)
+            for n, c in enumerate(part):
+                for j, x in enumerate(c):
+                    ids[n, j, :len(x)] = torch.tensor(x); tm[n, j, :len(x)] = True; cm[n, j] = True
+            out.append(torch.sigmoid(self(ids.to(dev), tm.to(dev), cm.to(dev))["logits"]).cpu())
+        return torch.cat(out)
+
+    def predict(self, texts, tokenizer, batch_size=8, return_probs=False):
+        """texts: str or list of str -> per case the sorted list of statute IDs (and, optionally, all probabilities)."""
+        single = isinstance(texts, str)
+        texts = [texts] if single else list(texts)
+        probs = self.predict_proba([self.case_chunks(t, tokenizer) for t in texts], batch_size)
+        th = torch.tensor([self.config.thresholds[self.config.id2label[i]] for i in range(self.config.num_labels)])
+        pred = probs >= th[None]
+        if self.config.top1:                                                  # every case cites at least one statute
+            empty = ~pred.any(1)
+            pred[empty, probs[empty].argmax(1)] = True
+        res = []
+        for row, p in zip(pred, probs):
+            ids = sorted(int(self.config.id2label[j]) for j in row.nonzero().flatten().tolist())
+            res.append({"statutes": ids, "probs": {int(self.config.id2label[j]): float(v) for j, v in enumerate(p)}}
+                       if return_probs else ids)
+        return res[0] if single else res
+
+
+# ============================================================================ Phase 6: summarisation
+import re as _re
+
+_ABBR = _re.compile(r"(?:^|[\s(\[])(?:vs?|nos?|secs?|ss?|arts?|cls?|paras?|dr|mr|mrs|ms|shri|smt|sri|hon|ltd|pvt|co|inc|corp|"
+                    r"dept|govt|ors|anr|etc|viz|i\.e|e\.g|crl|cri|civ|pp?|[a-z])\.$", _re.IGNORECASE)
+_END = _re.compile(r"[.?!][\"'”’)\]]*\s+(?=[\"'“‘(\[]?[A-Z0-9])|\n\s*\n")
+_ENUM = _re.compile(r"\(?\d+[.)]")
+_CUE_WORDS = _re.compile(r"\b(held|hold|holding|dismiss\w*|allow\w*|appeal\w*|convict\w*|acquit\w*|sentence\w*|section|"
+                         r"article|facts?|issue\w*|question|contend\w*|argu\w*|conclu\w*|set aside|upheld|quash\w*|order\w*|"
+                         r"decree)\b", _re.IGNORECASE)
+
+
+def split_sentences(text, min_chars=20):
+    """Legal-text sentence splitter; joining the sentences gives the text back."""
+    out, last = [], 0
+    for m in _END.finditer(text):
+        dot = text[max(last, m.start() - 12):m.start() + 1]
+        if _ABBR.search(dot) or _ENUM.fullmatch(text[last:m.start() + 1].strip()):
+            continue
+        if m.end() - last >= min_chars:
+            out.append(text[last:m.end()])
+            last = m.end()
+    if last < len(text):
+        if out and len(text) - last < min_chars:
+            out[-1] += text[last:]
+        else:
+            out.append(text[last:])
+    return out
+
+
+class LegalLMForSummarization(LegalLMPreTrainedModel):
+    """Abstractive judgment summariser (Phase 6): the Phase 1 MLA decoder with Houlsby adapters, map-reduce.
+
+    Map: the judgment is split into sentence-aligned chunks of up to `map_chunk_tokens` tokens (1 sentence
+    overlap). Long judgments keep at most `map_max_chunks` chunks: the first, the last and those holding the
+    most important sentences (TF-IDF centrality + position + legal cue words, with MMR; `tfidf.json`). Each
+    chunk is summarised on its own from the prompt `<s> chunk \\n\\nSUMMARY:\\n`, with a length budget that
+    grows with the chunk's share of the document. Reduce: the chunk summaries are joined in document
+    order; unfinished last sentences and near-duplicate sentences are removed.
+    """
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.backbone = Backbone(config)
+        self._tfidf = None
+        self.post_init()
+
+    def forward(self, input_ids, labels=None):
+        T = input_ids.shape[1]
+        cos, sin = self.backbone.rope(T, input_ids.device)
+        x = self.backbone.tok_emb(input_ids)
+        for blk in self.backbone.blocks:
+            x, _ = blk(x, cos, sin, causal=True)
+        logits = (self.backbone.norm(x) @ self.backbone.tok_emb.weight.T).float()     # tied output layer
+        out = {"logits": logits}
+        if labels is not None:
+            out["loss"] = F.cross_entropy(logits[:, :-1].reshape(-1, logits.shape[-1]), labels[:, 1:].reshape(-1),
+                                          ignore_index=-100)
+        return out
+
+    # ------------------------------------------------------------------ incremental decoding with a KV cache
+    def _run(self, ids, caches, past):
+        cos, sin = self.backbone.rope(ids.shape[1], ids.device, past)
+        x, new = self.backbone.tok_emb(ids), []
+        for blk, c in zip(self.backbone.blocks, caches):
+            x, c = blk(x, cos, sin, cache=c, causal=c is None)
+            new.append(c)
+        return (self.backbone.norm(x[:, -1:]) @ self.backbone.tok_emb.weight.T)[:, 0].float(), new
+
+    @torch.no_grad()
+    def beam_generate(self, prompt, min_new, max_new, beam=3, no_repeat=3, length_penalty=1.0):
+        """prompt: token ids -> generated ids (EOS removed). Beam search with n-gram blocking, as in training."""
+        c = self.config
+        dev = self._device()
+        logits, caches = self._run(torch.tensor([prompt], device=dev), [None] * len(self.backbone.blocks), 0)
+        past = len(prompt)
+        n = beam
+        logits = logits.repeat_interleave(beam, 0)
+        caches = [tuple(t.repeat_interleave(beam, 0) for t in kv) for kv in caches]
+        seq = torch.full((n, max_new), c.pad_token_id, dtype=torch.long, device=dev)
+        lens = torch.zeros(n, dtype=torch.long, device=dev)
+        done = torch.zeros(n, dtype=torch.bool, device=dev)
+        scores = torch.zeros(n, device=dev)
+        scores[1:] = -1e9                                                    # all beams start identical
+        blocked = [c.pad_token_id, c.unk_token_id, c.bos_token_id]
+        for step in range(max_new):
+            lp = F.log_softmax(logits.float(), dim=-1)
+            lp[:, blocked] = -1e9
+            if step < min_new:
+                lp[:, c.eos_token_id] = -1e9
+            if no_repeat >= 2 and step >= no_repeat:
+                w = seq[:, :step].unfold(1, no_repeat - 1, 1)
+                r, col = (w[:, :-1] == w[:, -1:]).all(-1).nonzero(as_tuple=True)
+                lp[r, seq[r, col + no_repeat - 1]] = -1e9
+            lp[done] = -1e9
+            lp[done, c.pad_token_id] = 0.0
+            V = lp.shape[-1]
+            top_v, top_i = (scores[:, None] + lp).view(1, -1).topk(beam, dim=1)
+            idx, token = (top_i // V).view(-1), (top_i % V).view(-1)
+            seq, lens, done = seq[idx], lens[idx], done[idx]
+            seq[:, step] = token
+            lens = lens + (~done).long()
+            done = done | (token == c.eos_token_id)
+            scores = top_v.view(-1)
+            if done.all() or step == max_new - 1:
+                break
+            caches = [tuple(t.index_select(0, idx) for t in kv) for kv in caches]
+            logits, caches = self._run(token[:, None], caches, past)
+            past += 1
+        best = int((scores / lens.clamp(min=1).float() ** length_penalty).argmax())
+        return [t for t in seq[best, :lens[best]].tolist() if t != c.eos_token_id]
+
+    # ------------------------------------------------------------------ document preparation (as in training)
+    def _vectorizer(self):
+        if self._tfidf is None:
+            import json, os
+            from sklearn.feature_extraction.text import TfidfVectorizer
+            path = os.path.join(self.config._name_or_path, "tfidf.json")
+            if not os.path.exists(path):
+                from huggingface_hub import hf_hub_download
+                path = hf_hub_download(self.config._name_or_path, "tfidf.json")
+            with open(path, encoding="utf-8") as f:
+                t = json.load(f)
+            vec = TfidfVectorizer(**t["params"])
+            vec.vocabulary_ = t["vocabulary"]
+            vec.idf_ = np.array(t["idf"], dtype=np.float64)
+            self._tfidf = vec
+        return self._tfidf
+
+    def rank_sentences(self, sents, max_rank=600):
+        """sentence indices, most important first."""
+        n = len(sents)
+        if n == 0:
+            return np.zeros(0, dtype=np.int32)
+        X = self._vectorizer().transform(sents)
+        centroid = np.asarray(X.mean(axis=0)).ravel()
+        centroid = centroid / max(np.linalg.norm(centroid), 1e-9)
+        score = np.asarray(X @ centroid).ravel()
+        i = np.arange(n)
+        score = score + 0.25 * np.exp(-i / 8) + 0.35 * np.exp(-(n - 1 - i) / 8)
+        score = score + 0.05 * np.array([min(len(_CUE_WORDS.findall(s)), 2) for s in sents])
+        score = score - 0.5 * np.array([len(s.split()) < 5 for s in sents])
+        top = np.argsort(-score)[:max_rank]
+        sim = (X[top] @ X[top].T).toarray()
+        near, alive, picked = np.zeros(len(top)), np.ones(len(top), dtype=bool), []
+        for _ in range(len(top)):
+            val = score[top] - 0.5 * near
+            val[~alive] = -np.inf
+            j = int(val.argmax())
+            picked.append(top[j]); alive[j] = False
+            near = np.maximum(near, sim[j])
+        rest = np.setdiff1d(i, top)
+        return np.concatenate([np.array(picked, dtype=np.int32), rest[np.argsort(-score[rest])].astype(np.int32)])
+
+    def doc_record(self, text, tokenizer, max_sent_tok=200):
+        """sentences -> token ids, sentence offsets and importance order."""
+        pieces = []
+        for s in split_sentences(text):
+            ids = _ids(tokenizer, s)
+            if len(ids) <= max_sent_tok:
+                pieces.append((s, ids))
+            else:
+                for k in range(0, len(ids), max_sent_tok):
+                    run = ids[k:k + max_sent_tok]
+                    pieces.append((tokenizer.decode(run), run))
+        off = np.concatenate([[0], np.cumsum([len(p[1]) for p in pieces])]).astype(np.int32) if pieces \
+            else np.zeros(1, dtype=np.int32)
+        ids = np.array([t for p in pieces for t in p[1]], dtype=np.int64)
+        return dict(ids=ids, off=off, order=self.rank_sentences([p[0] for p in pieces]))
+
+    def map_chunks(self, r):
+        """sentence-aligned chunks [(first sentence, one past last)], at most map_max_chunks of them."""
+        c, off = self.config, r["off"]
+        n, spans, i = len(off) - 1, [], 0
+        while i < n:
+            j = i + 1
+            while j < n and off[j + 1] - off[i] <= c.map_chunk_tokens:
+                j += 1
+            spans.append((i, j))
+            if j >= n:
+                break
+            i = max(i + 1, j - c.overlap_sents)
+        if len(spans) <= c.map_max_chunks:
+            return spans
+        rank = np.zeros(n)
+        rank[r["order"]] = np.arange(n)
+        value = [-np.sort(rank[a:b])[:3].mean() for a, b in spans]
+        keep = {0, len(spans) - 1}
+        for j in np.argsort(value)[::-1]:
+            if len(keep) >= c.map_max_chunks:
+                break
+            keep.add(int(j))
+        return [spans[j] for j in sorted(keep)]
+
+    @staticmethod
+    def clean_summary(text):
+        text = _re.sub(r"\s+", " ", text).strip()
+        sents = [s.strip() for s in split_sentences(text)]
+        if len(sents) > 1 and not _re.search(r"[.?!][\"'”’)\]]*$", sents[-1]):
+            sents = sents[:-1]
+        kept, seen = [], []
+        for s in sents:
+            w = set(_re.findall(r"\w+", s.lower()))
+            if len(w) >= 4 and any(len(w & o) / len(w | o) >= 0.8 for o in seen):
+                continue
+            kept.append(s); seen.append(w)
+        return " ".join(kept)
+
+    def summarize_record(self, r, tokenizer, beam=None, len_scale=None):
+        c = self.config
+        beam = c.beam if beam is None else beam
+        len_scale = c.len_scale if len_scale is None else len_scale
+        n_doc = len(r["ids"])
+        if n_doc == 0:
+            return "No text was provided for this document."
+        tgt = float(np.clip(c.r_med * n_doc, max(c.tgt_q10, 8), max(c.tgt_q90, 16)))
+        parts = []
+        for a, b in self.map_chunks(r):
+            src = r["ids"][r["off"][a]:r["off"][b]][:c.map_chunk_tokens].tolist()
+            hi = int(np.clip(1.5 * len_scale * tgt * len(src) / n_doc, 16, c.map_cap))
+            out = self.beam_generate([c.bos_token_id] + src + list(c.cue_ids), 0, hi, beam, c.no_repeat, c.beam_length_penalty)
+            parts.append(tokenizer.decode(out))
+        s = self.clean_summary(" ".join(parts))
+        if s:
+            return s
+        pick = sorted(r["order"][:3].tolist())                                 # fallback: best-ranked sentences
+        return _re.sub(r"\s+", " ", " ".join(tokenizer.decode(r["ids"][r["off"][i]:r["off"][i + 1]].tolist())
+                                             for i in pick)).strip()
+
+    def summarize(self, texts, tokenizer, **kw):
+        """texts: str or list of str (full judgments) -> summary text(s)."""
+        single = isinstance(texts, str)
+        texts = [texts] if single else list(texts)
+        self.eval()
+        out = [self.summarize_record(self.doc_record(t, tokenizer), tokenizer, **kw) for t in texts]
+        return out[0] if single else out

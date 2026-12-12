@@ -199,6 +199,108 @@ def verify_p7(model, tok, limit):
     return ok and bad == 0
 
 
+def read_json(path):
+    parts = []
+    with open(path, "rb") as f:                       # pieces: one huge read() on Google Drive fails
+        while True:
+            b = f.read(1 << 24)
+            if not b:
+                break
+            parts.append(b)
+    return json.loads(b"".join(parts).decode("utf-8"))
+
+
+def verify_p5(model, tok, limit):
+    """Dev has 10,181 cases (hours on CPU): checks an evenly spread sample (default 1,000, --limit to change)."""
+    p5 = os.path.join(ROOT, "experiments/cs781_phase5")
+    run = os.path.join(p5, "runs/E3_mla_partial_v1")
+    data = read_json(os.path.join(p5, "data/Phase_5_LSI/Train/dev.json"))
+    if isinstance(data, dict):
+        data = [{"id": k, **v} if isinstance(v, dict) else {"id": k, "text": v} for k, v in data.items()]
+    t_k = next(k for k in ("text", "document", "doc") if k in data[0])
+    l_k = next(k for k in ("labels", "label", "statutes", "statute_ids") if k in data[0])
+    texts = ["\n".join(map(str, r[t_k])) if isinstance(r[t_k], list) else str(r[t_k]) for r in data]
+    z = np.load(os.path.join(p5, "cache/tokens_dev_ba80d25355.npz"))
+    flat, off = z["flat"], z["offsets"]
+    cached = [flat[off[i]:off[i + 1]] for i in range(len(off) - 1)]
+    ref = np.load(os.path.join(run, "dev_probs.npy"))
+    assert len(texts) == len(cached) == len(ref)
+    n = limit or 1000
+    pick = np.linspace(0, len(texts) - 1, n).round().astype(int)
+    bad = sum(tok(model.shorten(texts[i]), add_special_tokens=False)["input_ids"] != cached[i].tolist() for i in pick)
+    print(f"[p5] tokenizer: {n - bad}/{n} sampled dev cases with identical ids")
+    t0 = time.time()
+    probs = model.predict_proba([model.case_chunks(texts[i], tok) for i in pick]).numpy()
+    secs = time.time() - t0
+    diff = np.abs(probs - ref[pick])
+    cfg = model.config
+    th = np.array([cfg.thresholds[cfg.id2label[j]] for j in range(cfg.num_labels)])
+    def decide(p):
+        pred = p >= th[None]
+        if cfg.top1:
+            empty = ~pred.any(1)
+            pred[empty, p[empty].argmax(1)] = True
+        return pred
+    a, b = decide(probs), decide(ref[pick])
+    col = {int(cfg.id2label[j]): j for j in range(cfg.num_labels)}
+    y = np.zeros_like(a)
+    for r, i in enumerate(pick):
+        for l in data[i][l_k]:
+            if int(l) in col:
+                y[r, col[int(l)]] = True
+    def f1(pred):
+        tp, fp, fn = (pred & y).sum(0), (pred & ~y).sum(0), (~pred & y).sum(0)
+        micro = 2 * tp.sum() / max(1, 2 * tp.sum() + fp.sum() + fn.sum())
+        present = y.sum(0) > 0
+        macro = (2 * tp / np.maximum(1, 2 * tp + fp + fn))[present].mean()
+        return macro, micro
+    print(f"[p5] {n} dev cases in {secs / 60:.1f} min | prob diff vs original: max {diff.max():.4f}, mean {diff.mean():.6f}"
+          f" | statute decisions that flip: {int((a != b).sum())} of {a.size}")
+    for name, p in (("original run", b), ("released model", a)):
+        print(f"     {name:15s} macro-F1 {f1(p)[0]:.4f}  micro-F1 {f1(p)[1]:.4f}  (on this sample)")
+    return bad == 0 and diff.max() < 0.05 and (a != b).sum() <= max(2, a.size // 10000)
+
+
+def verify_p6(model, tok, limit):
+    import pickle
+    from rouge_score import rouge_scorer
+    p6 = os.path.join(ROOT, "experiments/cs781_phase6")
+    run = os.path.join(p6, "runs/S3_mla_houlsby_map_reduce_fast")
+    raw = read_json(os.path.join(p6, "data/Phase_6_Summ/Train/train.json"))
+    if isinstance(raw, dict):
+        raw = [dict(v, id=k) if isinstance(v, dict) else dict(id=k, document=v) for k, v in raw.items()]
+    as_text = lambda x: " ".join(map(str, x)) if isinstance(x, list) else ("" if x is None else str(x))
+    docs = {str(r["id"]): as_text(next(r[k] for k in ("document", "text", "judgment", "doc") if k in r)) for r in raw}
+    refs = {str(r["id"]): as_text(next((r[k] for k in ("summary", "reference", "abstract") if k in r), "")) for r in raw}
+    ref_pred = load_json(os.path.join(run, "dev_predictions.json"))
+    ids = list(ref_pred)[:limit]
+    with open(os.path.join(p6, "cache/docs_c39e1ef402.pkl"), "rb") as f:
+        cache, _ = pickle.load(f)
+    # 1) sentence split + tokens + importance order = the training cache
+    recs, bad_ids, bad_order = {}, 0, 0
+    for d in ids:
+        r = recs[d] = model.doc_record(docs[d], tok)
+        c = cache[d]
+        bad_ids += not (np.array_equal(r["ids"], c["ids"].astype(np.int64)) and np.array_equal(r["off"], c["off"]))
+        bad_order += not np.array_equal(r["order"], c["order"])
+    print(f"[p6] {len(ids) - bad_ids}/{len(ids)} dev documents with identical sentences and tokens, "
+          f"{len(ids) - bad_order}/{len(ids)} with identical sentence ranking")
+    # 2) summaries vs the run's dev_predictions.json
+    t0 = time.time()
+    out = {d: model.summarize_record(recs[d], tok) for d in ids}
+    secs = time.time() - t0
+    same = sum(out[d] == ref_pred[d] for d in ids)
+    sc = rouge_scorer.RougeScorer(["rouge1", "rougeL"], use_stemmer=True)
+    agree = np.mean([sc.score(ref_pred[d], out[d])["rougeL"].fmeasure for d in ids])
+    m = lambda P: [np.mean([sc.score(refs[d], P[d])[k].fmeasure for d in ids]) for k in ("rouge1", "rougeL")]
+    print(f"[p6] {len(ids)} dev summaries in {secs / 60:.1f} min | identical to the original: {same}/{len(ids)} | "
+          f"ROUGE-L between released and original summaries: {agree:.3f}")
+    for name, P in (("original run", ref_pred), ("released model", out)):
+        r1, rl = m(P)
+        print(f"     {name:15s} ROUGE-1 {r1:.4f}  ROUGE-L {rl:.4f}  (vs reference summaries)")
+    return bad_ids == 0 and bad_order == 0 and same >= 0.5 * len(ids)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("phase")
@@ -208,5 +310,5 @@ if __name__ == "__main__":
     torch.set_num_threads(os.cpu_count())
     tok = AutoTokenizer.from_pretrained(a.repo)
     model = AutoModel.from_pretrained(a.repo, trust_remote_code=True, dtype=torch.float32).eval()
-    ok = {"p2": verify_p2, "p3": verify_p3, "p4": verify_p4, "p7": verify_p7}[a.phase](model, tok, a.limit)
+    ok = {"p2": verify_p2, "p3": verify_p3, "p4": verify_p4, "p5": verify_p5, "p6": verify_p6, "p7": verify_p7}[a.phase](model, tok, a.limit)
     print("PASS" if ok else "FAIL")
