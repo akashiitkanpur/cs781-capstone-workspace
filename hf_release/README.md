@@ -34,14 +34,23 @@ backbone runs bidirectionally, so these are not standard Llama models. They all 
 | Phase | Repo | Status |
 |---|---|---|
 | 4 Judgment prediction | [`indian-legal-lm-58m-judgment-prediction`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-judgment-prediction) | Uploaded (private). Dev check: 2,511 cases, max probability difference 0.0012, Macro-F1 0.7403 = original |
-| 2 NER, 3 Rhetorical roles, 7 Prior case retrieval | — | Next |
+| 2 Named entities | [`indian-legal-lm-58m-ner`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-ner) | Uploaded (private). Tokens and offsets identical on all 105 documents; dev spans 1,127 / 1,127 identical, strict Macro-F1 0.5007 = original |
+| 3 Rhetorical roles | [`indian-legal-lm-58m-rhetorical-roles`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-rhetorical-roles) | Uploaded (private). Dev check: 2,142 sentences, 99.9% same label, Macro-F1 0.4363 vs 0.4359 |
+| 7 Prior case retrieval | [`indian-legal-lm-58m-prior-case-retrieval`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-prior-case-retrieval) | Uploaded (private). Tokens identical on all 1,141 dev cases; scores within 0.0005; dev F1@7 0.3191 (maxsim + BM25) = original |
 | 5 Statute identification (MLA) | — | Planned |
 | 6 Summarisation (MLA) | — | Planned |
+
+Phases 2, 3 and 7 were trained with LoRMA+ adapters. `convert_task_model.py` folds them into the Phase 1
+weights (`W = W0 + s·B·(A·W0)`), so the released models are plain backbones plus a small head.
 
 ```powershell
 python scripts/convert_task_model.py p4 tasks/indian-legal-lm-58m-judgment-prediction
 python scripts/verify_task_model.py p4 tasks/indian-legal-lm-58m-judgment-prediction
 ```
+
+The same two commands work for `p2` (`tasks/indian-legal-lm-58m-ner`), `p3`
+(`tasks/indian-legal-lm-58m-rhetorical-roles`) and `p7` (`tasks/indian-legal-lm-58m-prior-case-retrieval`).
+Add `--limit N` to `verify_task_model.py` for a quick check.
 
 ## Rebuilding
 

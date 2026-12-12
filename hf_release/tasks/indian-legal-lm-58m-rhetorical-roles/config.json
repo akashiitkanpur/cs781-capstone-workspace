@@ -1,0 +1,61 @@
+{
+  "architectures": [
+    "LegalLMForSentenceClassification"
+  ],
+  "attention": "mha",
+  "auto_map": {
+    "AutoConfig": "modeling_legal_lm.LegalLMConfig",
+    "AutoModel": "modeling_legal_lm.LegalLMForSentenceClassification"
+  },
+  "bidirectional": true,
+  "bos_token_id": 2,
+  "context": "window",
+  "ctx_tokens": 48,
+  "d_model": 576,
+  "dtype": "float32",
+  "eos_token_id": 3,
+  "ffn_hidden": 1536,
+  "id2label": {
+    "0": "Fact",
+    "1": "Issue",
+    "2": "ArgumentPetitioner",
+    "3": "ArgumentRespondent",
+    "4": "Statute",
+    "5": "Dissent",
+    "6": "PrecedentReliedUpon",
+    "7": "PrecedentNotReliedUpon",
+    "8": "PrecedentOverruled",
+    "9": "RulingByLowerCourt",
+    "10": "RatioOfTheDecision",
+    "11": "RulingByPresentCourt",
+    "12": "None"
+  },
+  "label2id": {
+    "ArgumentPetitioner": 2,
+    "ArgumentRespondent": 3,
+    "Dissent": 5,
+    "Fact": 0,
+    "Issue": 1,
+    "None": 12,
+    "PrecedentNotReliedUpon": 7,
+    "PrecedentOverruled": 8,
+    "PrecedentReliedUpon": 6,
+    "RatioOfTheDecision": 10,
+    "RulingByLowerCourt": 9,
+    "RulingByPresentCourt": 11,
+    "Statute": 4
+  },
+  "max_cur_tokens": 128,
+  "max_len": 1024,
+  "model_type": "legal_lm",
+  "n_head": 9,
+  "n_layer": 10,
+  "n_pos": 10,
+  "pad_token_id": 0,
+  "rms_eps": 1e-06,
+  "rope_base": 10000.0,
+  "transformers_version": "5.27.1",
+  "unk_token_id": 1,
+  "use_position": true,
+  "vocab_size": 32768
+}
