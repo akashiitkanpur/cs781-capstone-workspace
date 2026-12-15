@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indian legal LM explained</title>
+<meta name="claude:search" content="A plain-English explainer of a small Indian legal language model built from scratch: the data, the tokenizer, the transformer layers, how it was adapted to six legal tasks, how it was released, and the legal assistant built on top. Layer-by-layer diagrams on a deep green and white page, with a clickable system stack, parameter bars and results. Also a project walkthrough, architecture guide or capstone summary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1412);--ink:light-dark(#14201d,#e4ece9);--soft:light-dark(#4b5b57,#a7b6b2);--line:light-dark(#d5e0dc,#24332f);--card:light-dark(#f2f7f5,#121e1b);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--hi:light-dark(#00695a,#9fe0b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,38px);margin-top:.2em}
+h3{font-size:20px;line-height:1.25}
+p{margin:0 0 1em;max-width:70ch}
+a{color:var(--hi)}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--card)}
+.lede{font-size:18px;color:var(--soft)}
+.kicker{font-weight:600;color:var(--hi);margin-bottom:.3em}
+/* hero */
+.hero{background:var(--green);color:#fff}
+.hero .lede{color:#cfe5dd}
+.hero .kicker{color:var(--lime)}
+.herogrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start;margin-top:24px}
+@media(max-width:860px){.herogrid{grid-template-columns:minmax(0,1fr)}}
+.stack svg{width:100%;height:auto;display:block}
+.stack g.l{cursor:pointer}
+.stack g.l rect{fill:#0b5a4d;stroke:#2f7f70;transition:fill .15s}
+.stack g.l:hover rect,.stack g.l:focus rect{fill:#13705f}
+.stack g.l.on rect{fill:var(--lime);stroke:var(--lime)}
+.stack g.l text{fill:#fff;font:600 15px Inter,sans-serif}
+.stack g.l text.s{font:400 12.5px Inter,sans-serif;fill:#bfe0d4}
+.stack g.l.on text{fill:var(--green)}.stack g.l.on text.s{fill:#2c5a50}
+.stack g.l:focus{outline:none}
+.stack .arr{stroke:#7fb7a8;fill:#7fb7a8}
+.panel{background:#063a32;border:1px solid #1f6b5d;border-radius:14px;padding:22px 24px}
+.panel h3{color:var(--lime);margin-bottom:.35em}
+.panel p{color:#e3f1ec}
+.panel .why{border-top:1px solid #1f6b5d;padding-top:12px;margin-top:4px}
+.panel .why b{color:var(--lime)}
+.hint{color:#9cc7ba;font-size:14px;margin-top:10px}
+.figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #2f7f70;margin-top:36px;padding-top:20px;gap:16px}
+@media(max-width:760px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.figs b{display:block;font:700 clamp(26px,3vw,36px)/1.1 "Inter Tight",sans-serif;color:var(--lime)}
+.figs span{color:#cfe5dd;font-size:14.5px}
+/* nav */
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+nav.scroll a{text-decoration:none;color:var(--ink);padding:8px 12px;border-radius:999px;font-size:14.5px;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card)}
+@media(max-width:900px){nav.scroll{position:static}}
+/* general blocks */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:20px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{font-size:18px;margin-bottom:.3em}
+.card p{font-size:15.5px;margin-bottom:.6em}
+.card .why{color:var(--soft);font-size:15px}
+.card .why b{color:var(--ink)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--lime);color:var(--green);margin-bottom:8px}
+.tag.best{background:var(--green);color:#fff}
+.bars{display:grid;gap:10px;margin:14px 0 6px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;font-size:15px}
+.bar i{display:block;height:22px;border-radius:4px;background:var(--hi)}
+.bar i.c{background:var(--coral)}
+.bar em{font-style:normal;font-weight:600;text-align:right}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 4.5em}.bar span{grid-column:1/-1}}
+.note{font-size:14px;color:var(--soft)}
+figure{margin:18px 0}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:14.5px;color:var(--soft);margin-top:8px;max-width:70ch}
+.dia{overflow-x:auto}
+.dia svg{min-width:560px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:22px;counter-reset:s}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps div{padding:16px 18px;border-left:4px solid var(--hi);background:var(--card)}
+.steps div:nth-child(2){border-color:#2f8f7e}.steps div:nth-child(3){border-color:#62b09c}.steps div:nth-child(4){border-color:var(--coral)}
+.steps b{display:block;font-family:"Inter Tight",sans-serif;font-size:18px}
+.steps span{font-size:15px;color:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft);font-size:14px}
+td.n{white-space:nowrap;font-weight:600}
+.tbl{overflow-x:auto}
+.rank{display:block;height:8px;border-radius:4px;background:var(--line);margin-top:6px;position:relative;min-width:90px}
+.rank i{position:absolute;top:-3px;width:4px;height:14px;border-radius:2px;background:var(--hi)}
+.warn{border-left:4px solid var(--coral);padding:14px 18px;background:var(--card);margin:12px 0;border-radius:0 10px 10px 0}
+.warn b{color:var(--coral)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 28px;margin-top:14px}
+.gloss p{font-size:15.5px;margin:0 0 10px}
+.gloss b{color:var(--hi)}
+code{font-size:.92em;background:var(--card);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+footer{background:var(--green);color:#cfe5dd;font-size:14.5px}
+footer a{color:var(--lime)}
+@media(max-width:600px){table{font-size:13.5px}.stack2 thead{display:none}.stack2 tr{display:grid;padding-block:10px}.stack2 td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack2 td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack2 td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack2 td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<p class="kicker">CS781 capstone, IIT Kanpur · Akash Kumar · 2026</p>
+<h1>A small legal language model, built from zero, now doing six legal jobs</h1>
+<p class="lede">I taught a 58.7-million-parameter model to read Indian legal text, using no borrowed model and one free-tier GPU. Then I taught it six legal tasks, released it, and built an assistant on top. This page explains every layer in plain English: what each part is and why it was chosen.</p>
+
+<div class="herogrid">
+<div class="stack">
+<svg viewBox="0 0 520 560" role="img" aria-label="The project as seven layers, from the training data at the top down to the legal assistant at the bottom">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arr"/></marker></defs>
+<g id="layers"></g>
+</svg>
+<p class="hint">Click a layer to see what it does. Every layer has its own section further down.</p>
+</div>
+<div class="panel" aria-live="polite">
+<p class="kicker" id="pnum">Layer 3 of 7</p>
+<h3 id="ptitle">The base model</h3>
+<p id="pwhat">A stack of 10 identical transformer blocks. It reads a piece of legal text and guesses the next word piece, again and again. That simple game, played on 200M tokens, is how it learns the language.</p>
+<p class="why" id="pwhy"><b>Why:</b> the competition rule was "design and train your own model, 50M to 300M parameters, no pretrained weights". Everything else is built on this one model.</p>
+<p><a id="plink" href="#model">Read the full layer</a></p>
+</div>
+</div>
+
+<div class="figs">
+<div><b>58.7M</b><span>parameters in the base model</span></div>
+<div><b>200M</b><span>tokens of Indian legal text read once</span></div>
+<div><b>1 T4</b><span>free Colab GPU for all training</span></div>
+<div><b>6</b><span>legal tasks taught to the same model</span></div>
+<div><b>94%</b><span>of the assistant's chat answers correct on a check</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#plan">The plan</a><a href="#data">1 Data</a><a href="#tok">2 Tokenizer</a><a href="#model">3 Base model</a><a href="#train">Training</a><a href="#adapt">4 Adapting</a><a href="#tasks">5 Six tasks</a><a href="#release">6 Release</a><a href="#assist">7 Assistant</a><a href="#limits">Limits</a><a href="#words">Word list</a>
+</nav>
+
+<section class="band" id="plan">
+<div class="wrap">
+<h2>The plan in four moves</h2>
+<p class="lede">First teach a model the language of Indian law. Then teach the same model six specific jobs. Then package it so anyone can use it. Then put the six jobs behind one page a person can talk to.</p>
+<div class="steps">
+<div><b>Learn the language</b><span>Phase 1: read 200M tokens of judgments and Acts, predicting the next word piece.</span></div>
+<div><b>Learn six jobs</b><span>Phases 2–7: names, sentence roles, outcome, statutes, summaries, similar cases.</span></div>
+<div><b>Package and share</b><span>Seven models on Hugging Face, plus a demo that runs inside the browser.</span></div>
+<div><b>Build an assistant</b><span>One page runs all six models on a judgment and answers questions about it.</span></div>
+</div>
+<p style="margin-top:22px">The idea behind it is called <b>pretrain, then fine-tune</b>. Learning a language is the expensive part, and it only has to happen once. Each task then needs only a small extra lesson, because the model already knows how legal text works.</p>
+</div>
+</section>
+
+<section class="band alt" id="data">
+<div class="wrap two">
+<div>
+<p class="kicker">Layer 1</p>
+<h2>The data: 200M tokens of Indian legal text</h2>
+<p>The course gave four kinds of official text. I took a fixed mix of them, 200 million tokens in total, and kept half a million tokens aside to test the model on text it had never seen.</p>
+<p><b>Why this mix:</b> the test prompts came from all four sources, so the model had to see all four. Judgments make up over 90% of the mix; Acts, the laws themselves, the remaining 7.5%.</p>
+<p><b>Why no other data:</b> the competition allowed only the official data. That makes the result honest: everything the model knows came from this text.</p>
+</div>
+<div>
+<h3>What the model read</h3>
+<div class="bars">
+<div class="bar"><span>High Courts</span><i style="width:100%"></i><em>80M · 40%</em></div>
+<div class="bar"><span>Supreme Court</span><i style="width:75%"></i><em>60M · 30%</em></div>
+<div class="bar"><span>Tribunals</span><i style="width:56%"></i><em>45M · 22.5%</em></div>
+<div class="bar"><span>Acts (laws)</span><i style="width:19%"></i><em>15M · 7.5%</em></div>
+</div>
+<p class="note">Source: course dataset Exploration-Lab/CS-781-Capstone (gated on Hugging Face). Held out for testing: 0.5M tokens, plus 100 prompt/answer pairs per source (54 for Acts).</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="tok">
+<div class="wrap two">
+<div>
+<p class="kicker">Layer 2</p>
+<h2>The tokenizer: cutting text into 32,768 kinds of pieces</h2>
+<p>A model cannot read letters. It reads numbers. The tokenizer cuts text into pieces called <b>tokens</b> and gives each piece a number. Common words such as "the" or "court" become one piece. Rare words are split into a few smaller pieces.</p>
+<p>I trained my own <b>byte-level BPE</b> tokenizer. BPE starts with single bytes, then repeatedly glues together the pair that appears most often, until it has 32,768 pieces. "Byte-level" means any text can be written with it, even symbols it never saw, because every character is made of bytes.</p>
+</div>
+<div>
+<div class="cards" style="margin-top:0">
+<div class="card"><h3>Why my own</h3><p>No pretrained parts were allowed, and legal text has its own common words ("appellant", "petitioner", "Section"). A tokenizer trained on it keeps those whole: each of those three is a single token.</p></div>
+<div class="card"><h3>Why 32,768 pieces</h3><p>Big enough that a word needs only about <b>1.2 tokens</b> on average, small enough that the word table stays a third of a small model.</p></div>
+<div class="card"><h3>Shared by everything</h3><p>All four Phase 1 models and all six task models use this same tokenizer, so their numbers mean the same thing.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="model">
+<div class="wrap">
+<p class="kicker">Layer 3</p>
+<h2>The base model, part by part</h2>
+<p class="lede">It is a <b>decoder-only transformer</b>, the same family as GPT and Llama, but tiny: 10 blocks, each 576 numbers wide. Text goes in at the bottom. At the top comes a guess for the next token.</p>
+
+<div class="two" style="margin-top:20px">
+<figure class="dia">
+<svg viewBox="0 0 560 656" role="img" aria-label="Data path through the base model: tokens become vectors, pass through ten identical blocks of attention and feed-forward, and come out as scores for the next token">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="150" y="10" width="260" height="44" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="30" text-anchor="middle" font-weight="600">Guess for the next token</text>
+<text x="280" y="46" text-anchor="middle" opacity=".7">a score for each of 32,768 pieces</text>
+<line x1="280" y1="96" x2="280" y2="58" stroke="currentColor" marker-end="url(#a2)"/>
+<rect x="150" y="96" width="260" height="34" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="118" text-anchor="middle">Output layer (shares the word table)</text>
+<line x1="280" y1="160" x2="280" y2="134" stroke="currentColor" marker-end="url(#a2)"/>
+<rect x="150" y="160" width="260" height="30" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="180" text-anchor="middle">RMSNorm</text>
+<circle cx="280" cy="222" r="11" fill="none" stroke="currentColor"/><text x="280" y="227" text-anchor="middle">+</text>
+<line x1="280" y1="211" x2="280" y2="194" stroke="currentColor" marker-end="url(#a2)"/>
+<rect x="90" y="245" width="380" height="300" rx="14" fill="#00463c" fill-opacity=".1" stroke="#00695a" stroke-width="2"/>
+<text x="298" y="538" font-weight="700" style="fill:var(--hi)">one block, × 10</text>
+<rect x="150" y="285" width="260" height="34" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="307" text-anchor="middle">SwiGLU feed-forward (576→1536→576)</text>
+<line x1="280" y1="285" x2="280" y2="237" stroke="currentColor" marker-end="url(#a2)"/>
+<rect x="150" y="335" width="260" height="28" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="354" text-anchor="middle">RMSNorm</text>
+<line x1="280" y1="335" x2="280" y2="323" stroke="currentColor" marker-end="url(#a2)"/>
+<circle cx="280" cy="385" r="11" fill="none" stroke="currentColor"/><text x="280" y="390" text-anchor="middle">+</text>
+<line x1="280" y1="374" x2="280" y2="367" stroke="currentColor"/>
+<rect x="150" y="410" width="260" height="34" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="432" text-anchor="middle">Attention, 9 heads (with RoPE)</text>
+<line x1="280" y1="410" x2="280" y2="400" stroke="currentColor" marker-end="url(#a2)"/>
+<rect x="150" y="460" width="260" height="28" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="479" text-anchor="middle">RMSNorm</text>
+<line x1="280" y1="460" x2="280" y2="448" stroke="currentColor" marker-end="url(#a2)"/>
+<path d="M280 518 H440 V385 H296" fill="none" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#a2)"/>
+<path d="M280 370 H120 V222 H264" fill="none" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#a2)"/>
+<text x="456" y="452" font-size="12" opacity=".75" text-anchor="middle" transform="rotate(-90 456 452)">shortcut</text>
+<text x="108" y="300" font-size="12" opacity=".75" text-anchor="middle" transform="rotate(-90 108 300)">shortcut</text>
+<line x1="280" y1="575" x2="280" y2="492" stroke="currentColor" marker-end="url(#a2)"/>
+<rect x="150" y="575" width="260" height="30" rx="8" fill="none" stroke="currentColor"/>
+<text x="280" y="595" text-anchor="middle">Word table: token → 576 numbers</text>
+<line x1="280" y1="628" x2="280" y2="609" stroke="currentColor" marker-end="url(#a2)"/>
+<text x="280" y="646" text-anchor="middle" font-weight="600">"The appellant was convicted under Section"</text>
+</g>
+</svg>
+<figcaption>Read from the bottom. Each token becomes a list of 576 numbers. Ten blocks refine those numbers. The dashed shortcuts add each block's input back to its output, so information is never lost on the way up.</figcaption>
+</figure>
+
+<div>
+<h3>Where the 58.7M parameters live</h3>
+<div class="bars">
+<div class="bar"><span>Feed-forward (10 blocks)</span><i style="width:100%"></i><em>26.5M</em></div>
+<div class="bar"><span>Word table (shared with output)</span><i style="width:71%"></i><em>18.9M</em></div>
+<div class="bar"><span>Attention (10 blocks)</span><i style="width:50%"></i><em>13.3M</em></div>
+<div class="bar"><span>Norms</span><i style="width:1%"></i><em>0.01M</em></div>
+</div>
+<p class="note">Exact total 58,699,584. Word table 32,768 × 576; attention 4 × 576 × 576 per block; feed-forward 3 × 576 × 1,536 per block.</p>
+<p style="margin-top:16px"><b>One fixed size everywhere:</b> 576 numbers per token, 9 attention heads of 64, up to 1,024 tokens of context. Those were picked to land near 60M parameters: inside the competition's 50M–300M limit, and small enough to train on 200M tokens with a single T4 GPU.</p>
+</div>
+</div>
+
+<div class="cards">
+<div class="card"><h3>Word table (embedding)</h3><p>Turns each token number into 576 numbers that the model can do maths on. Similar words end up with similar numbers.</p><p class="why"><b>Why shared with the output:</b> the same table is reused to turn the final 576 numbers back into word scores. That saves 18.9M parameters, about a third of the model.</p></div>
+<div class="card"><h3>Attention, 9 heads</h3><p>Each token looks back at the earlier tokens and pulls in what matters. "He" can find who "he" is. Nine heads look for nine different kinds of links at once.</p><p class="why"><b>Why causal:</b> while learning, a token may look only backwards. Otherwise it could just peek at the word it is meant to guess.</p></div>
+<div class="card"><h3>RoPE (rotary positions)</h3><p>Attention on its own does not know word order. RoPE rotates each token's numbers by an angle that depends on its position, so the model can tell "near" from "far".</p><p class="why"><b>Why:</b> no extra parameters, and it is what Llama-style models use, which made the later Llama-format release possible.</p></div>
+<div class="card"><h3>SwiGLU feed-forward</h3><p>After attention gathers information, this part processes it on its own: it widens 576 numbers to 1,536, mixes them through a gate, and shrinks back. It holds the largest share of the parameters.</p><p class="why"><b>Why SwiGLU:</b> the gate lets the model switch features on and off. It trains better than the older plain version for the same size.</p></div>
+<div class="card"><h3>RMSNorm</h3><p>Rescales the numbers before each step so they do not grow too large or too small as they pass through 10 blocks.</p><p class="why"><b>Why RMSNorm and "pre-norm":</b> it is simpler and faster than LayerNorm, and normalising <i>before</i> each step keeps training stable, which matters with 16-bit maths on a T4.</p></div>
+<div class="card"><h3>Shortcuts (residuals)</h3><p>Each block adds its result to its input instead of replacing it. A block only has to learn a correction.</p><p class="why"><b>Why:</b> without shortcuts, deep stacks are hard to train because the learning signal fades on the way down.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="train">
+<div class="wrap">
+<p class="kicker">Layer 3, continued</p>
+<h2>Four designs were trained; the simplest won</h2>
+<p class="lede">To find the right design, I trained four different models on exactly the same data and compared them. All of them use the parts above; they differ in how attention is wired.</p>
+<div class="two">
+<div>
+<h3>Perplexity on unseen text (lower is better)</h3>
+<div class="bars">
+<div class="bar"><span>MHA decoder, 58.7M</span><i style="width:68.5%"></i><em>12.00</em></div>
+<div class="bar"><span>MLA decoder, 56.1M</span><i style="width:74.4%"></i><em>13.03</em></div>
+<div class="bar"><span>Prefix-LM with GQA, 54.3M</span><i style="width:80.2%"></i><em>14.04</em></div>
+<div class="bar"><span>Encoder–decoder, 74.6M</span><i class="c" style="width:100%"></i><em>17.51</em></div>
+</div>
+<p class="note">Perplexity 12 means that, on average, the model is about as unsure as if it were choosing between 12 equally likely next tokens. Measured on 2M held-out tokens.</p>
+</div>
+<div class="cards" style="margin-top:0">
+<div class="card"><span class="tag best">Winner</span><h3>MHA decoder</h3><p>Plain multi-head attention, as described above. Every head has its own keys and values.</p></div>
+<div class="card"><h3>MLA decoder</h3><p>Multi-head latent attention squeezes keys and values into a small 128-number summary to save memory. It was slightly worse here, but it later won two tasks (statutes and summaries).</p></div>
+<div class="card"><h3>Prefix-LM with GQA</h3><p>Reads the prompt in both directions, writes the answer left to right. Grouped-query attention lets 9 query heads share 3 key/value heads.</p></div>
+<div class="card"><h3>Encoder–decoder</h3><p>Two halves, one that reads and one that writes, like the original transformer. Most parameters, yet the worst score; each half has only 6 layers.</p></div>
+</div>
+</div>
+
+<div class="two" style="margin-top:28px">
+<div>
+<h3>How it was trained</h3>
+<p>One pass over the 200M tokens, cut into blocks of 1,024 tokens. That is 6,103 learning steps of 32,768 tokens each. The optimiser is <b>AdamW</b>. The learning speed rises for the first 5% of steps and then slowly falls (a "cosine schedule"), which avoids early chaos and lets the model settle at the end.</p>
+<p>It used 16-bit maths to fit the T4's memory and speed. The checkpoint with the lowest loss on unseen text was kept.</p>
+</div>
+<div>
+<h3>How it writes (Phase 1 task)</h3>
+<p>The test gave 512 words of legal text and asked for the next 128. The model always takes its top guess ("greedy"), with two small rules found on the dev set: repeated tokens are penalised (×1.15), and the same 4 tokens may never appear twice.</p>
+<div class="bars">
+<div class="bar"><span>Plain greedy</span><i style="width:96.9%"></i><em>0.814</em></div>
+<div class="bar"><span>Greedy + anti-repeat rules</span><i style="width:100%"></i><em>0.840</em></div>
+</div>
+<p class="note">Dev BERTScore (how close in meaning the output is to the real text). Official test score: 0.836, rank 29 of 141.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="adapt">
+<div class="wrap">
+<p class="kicker">Layer 4</p>
+<h2>Turning a writer into a reader, then a specialist</h2>
+<p class="lede">The base model was trained to <i>write</i>, so each token looks only backwards. For the six tasks the model has to <i>understand</i> a whole document, so I removed that rule: every token can now look both ways (bidirectional). Then I added a small task-specific "head" on top and trained.</p>
+
+<div class="two" style="margin-top:20px">
+<figure class="dia">
+<svg viewBox="0 0 560 272" role="img" aria-label="LoRA adds a small learned change to a frozen weight; LoRMA+ multiplies the frozen weight's output by a small learned change">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<text x="130" y="20" text-anchor="middle" font-weight="700">LoRA: add a change</text>
+<text x="420" y="20" text-anchor="middle" font-weight="700" style="fill:var(--hi)">LoRMA+: multiply by a change</text>
+<g transform="translate(0,24)">
+<text x="130" y="236" text-anchor="middle">input</text>
+<line x1="130" y1="222" x2="130" y2="200" stroke="currentColor"/>
+<path d="M130 200 H60 V170" fill="none" stroke="currentColor" marker-end="url(#a3)"/>
+<path d="M130 200 H200 V170" fill="none" stroke="currentColor" marker-end="url(#a3)"/>
+<rect x="20" y="120" width="80" height="46" rx="6" fill="none" stroke="currentColor"/><text x="60" y="140" text-anchor="middle">W₀</text><text x="60" y="157" text-anchor="middle" font-size="11.5" opacity=".7">frozen</text>
+<rect x="165" y="120" width="70" height="46" rx="6" fill="#ff6f59" fill-opacity=".18" stroke="#ff6f59"/><text x="200" y="140" text-anchor="middle">B·A</text><text x="200" y="157" text-anchor="middle" font-size="11.5" opacity=".7">small, trained</text>
+<path d="M60 120 V95 H118" fill="none" stroke="currentColor" marker-end="url(#a3)"/>
+<path d="M200 120 V95 H142" fill="none" stroke="currentColor" marker-end="url(#a3)"/>
+<circle cx="130" cy="95" r="11" fill="none" stroke="currentColor"/><text x="130" y="100" text-anchor="middle">+</text>
+<line x1="130" y1="84" x2="130" y2="44" stroke="currentColor" marker-end="url(#a3)"/>
+<text x="130" y="38" text-anchor="middle" opacity=".8">W₀x + BAx</text>
+<text x="420" y="236" text-anchor="middle">input</text>
+<line x1="420" y1="222" x2="420" y2="170" stroke="currentColor" marker-end="url(#a3)"/>
+<rect x="380" y="120" width="80" height="46" rx="6" fill="none" stroke="currentColor"/><text x="420" y="140" text-anchor="middle">W₀</text><text x="420" y="157" text-anchor="middle" font-size="11.5" opacity=".7">frozen</text>
+<line x1="420" y1="120" x2="420" y2="100" stroke="currentColor" marker-end="url(#a3)"/>
+<rect x="365" y="54" width="110" height="42" rx="6" fill="#ff6f59" fill-opacity=".18" stroke="#ff6f59"/><text x="420" y="73" text-anchor="middle">× (I + s·B·A)</text><text x="420" y="89" text-anchor="middle" font-size="11.5" opacity=".7">small, trained</text>
+<line x1="420" y1="54" x2="420" y2="34" stroke="currentColor" marker-end="url(#a3)"/>
+<text x="420" y="30" text-anchor="middle" opacity=".8" dy="-2">(I + sBA)·W₀x</text>
+</g>
+</g>
+</svg>
+<figcaption>The original weights W₀ stay frozen in both. LoRA adds a small learned path beside them. LoRMA+ instead reshapes W₀'s own output by a small learned matrix, so the change scales with what the model already does. Both start as "no change" and train only about 0.4M numbers.</figcaption>
+</figure>
+<div>
+<h3>Seven ways to teach a new job</h3>
+<p>The course asked for a different teaching method in each phase, with LoRMA+ required in every phase. So each task was tried several ways and the best on the dev set was submitted.</p>
+<table class="stack2">
+<thead><tr><th>Method</th><th>What it trains</th><th>In plain words</th></tr></thead>
+<tbody>
+<tr><td class="n">Full fine-tuning</td><td>All ~59M</td><td>Every weight may change. Strongest, but a full copy per task.</td></tr>
+<tr><td class="n">Partial</td><td>Top 2–4 blocks</td><td>Freeze the bottom, retrain the top layers only.</td></tr>
+<tr><td class="n">LoRA</td><td>~0.3M (0.5%)</td><td>Add a small change beside frozen weights.</td></tr>
+<tr><td class="n">LoRMA+</td><td>~0.4M (0.7%)</td><td>Multiply frozen weights by a small change.</td></tr>
+<tr><td class="n">IA³</td><td>~0.03M</td><td>Learn a volume knob for each feature.</td></tr>
+<tr><td class="n">Houlsby adapters</td><td>~1–2M</td><td>Insert tiny squeeze-and-expand layers in each block.</td></tr>
+<tr><td class="n">Distillation</td><td>A 5–6 layer student</td><td>A smaller model copies a trained bigger "teacher".</td></tr>
+</tbody></table>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="tasks">
+<div class="wrap">
+<p class="kicker">Layer 5</p>
+<h2>Six legal jobs, one base model</h2>
+<p class="lede">Each task gets its own input format and its own head on top of the same base. The tricky part is that judgments are long, often 5,000+ words, while the model sees 512 tokens at a time. Each task solves that differently.</p>
+<div class="cards">
+<div class="card"><span class="tag">Phase 2 · names</span><h3>Named entities</h3><p>Finds 12 kinds of names, such as judges, parties, counsel, courts, statutes, precedents, dates and case numbers, at exact character positions.</p><p class="why"><b>How:</b> slide a 512-token window over the judgment; label each token "begins a name / inside / outside" (BIO); a Viterbi pass keeps the labels consistent.<br><b>Best:</b> MHA + LoRMA+, 0.4% of weights trained.</p></div>
+<div class="card"><span class="tag">Phase 3 · structure</span><h3>Rhetorical roles</h3><p>Labels every sentence with one of 13 roles: facts, issue, arguments, the court's reasoning, ruling…</p><p class="why"><b>How:</b> each sentence is read with the end of the one before and the start of the one after, because a sentence's role depends on its neighbours.<br><b>Best:</b> MHA + LoRMA+.</p></div>
+<div class="card"><span class="tag">Phase 4 · outcome</span><h3>Judgment prediction</h3><p>Accepted or rejected: did the appeal or petition win?</p><p class="why"><b>How:</b> read the <i>last</i> 4 × 510 tokens, because the court's reasoning sits at the end. Learned attention pooling decides which part matters most.<br><b>Best:</b> MHA, full fine-tuning.</p></div>
+<div class="card"><span class="tag">Phase 5 · law</span><h3>Statute identification</h3><p>Which of 100 statutes does the case rely on? A case can have several.</p><p class="why"><b>How:</b> up to 8 chunks; combine the average and the strongest signal; 100 separate yes/no outputs, each with its own threshold tuned on dev.<br><b>Best:</b> MLA, top 4 blocks trained.</p></div>
+<div class="card"><span class="tag">Phase 6 · writing</span><h3>Summarisation</h3><p>Writes a short summary of a full judgment, in its own words.</p><p class="why"><b>How:</b> "map-reduce": summarise each chunk on its own, then join the pieces and drop repeats. This is the only task where the model writes.<br><b>Best:</b> MLA + Houlsby adapters.</p></div>
+<div class="card"><span class="tag">Phase 7 · search</span><h3>Prior-case retrieval</h3><p>Given a case, find the 7 earlier cases it most likely cites, out of 1,000+.</p><p class="why"><b>How:</b> turn every case into a 256-number fingerprint; train so cited cases end up close together. Final score: 90% fingerprint match + 10% keyword match (BM25).<br><b>Best:</b> MHA + LoRMA+.</p></div>
+</div>
+
+<h3 style="margin-top:36px">Official test results</h3>
+<div class="tbl">
+<table class="stack2">
+<thead><tr><th>Task</th><th>Score</th><th>Rank</th><th>Where that places it</th></tr></thead>
+<tbody id="res"></tbody>
+</table>
+</div>
+<p class="note">Codabench test scores, ranks recorded 8–9 Nov 2026. The bar shows position from first (left) to last (right). The Phase 7 rank is the final one from the report; an earlier snapshot showed 71 of 96.</p>
+</div>
+</section>
+
+<section class="band alt" id="release">
+<div class="wrap two">
+<div>
+<p class="kicker">Layer 6</p>
+<h2>Packaged so anyone can use it</h2>
+<p>Training code is not the same as a usable model. I turned the checkpoints into standard Hugging Face models, with a model card for each one.</p>
+<p><b>The base model in Llama format.</b> My design uses the same parts as Llama (RMSNorm, RoPE, SwiGLU), so I renamed the weights to Llama's layout. Now it loads with plain <code>transformers</code>, no custom code. I checked that its outputs match the original exactly: same tokens, logit difference 0.</p>
+<p><b>The six task models.</b> They have custom heads, so they ship with one shared code file loaded with <code>trust_remote_code</code>. LoRMA+ changes were merged into the weights, W = W₀ + s·B·(A·W₀), so no adapter code is needed. Each was checked against the predictions saved during training.</p>
+</div>
+<div>
+<div class="cards" style="margin-top:0">
+<div class="card"><h3>In-browser demo</h3><p>The base model shrunk to 8-bit numbers (79 MB, ONNX) and run by transformers.js. It runs on the visitor's own computer, so the Space hosting it is free.</p><p class="why"><b>Why:</b> a Gradio Space with a server would have needed a paid plan.</p></div>
+<div class="card"><h3>One collection</h3><p>Base model, demo and six task models in one Hugging Face collection, each with its test score.</p></div>
+<div class="card"><h3>Code on GitHub</h3><p>All notebooks, run logs and the assistant in public repos. Weights and the gated course data are left out on purpose.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="assist">
+<div class="wrap">
+<p class="kicker">Layer 7</p>
+<h2>The legal assistant: six models behind one page</h2>
+<p class="lede">Paste or upload a judgment. The page runs all six models on it and then lets you ask questions. It runs on a normal laptop with no GPU.</p>
+<figure class="dia">
+<svg viewBox="0 0 1000 380" role="img" aria-label="A judgment flows through six task models into the page's tabs; for chat, relevant sentences and the models' findings go to a chat model which answers">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="10" y="110" width="140" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="80" y="137" text-anchor="middle" font-weight="700">Judgment</text><text x="80" y="156" text-anchor="middle" opacity=".7">text, PDF, Word</text>
+<g id="six"></g>
+<rect x="770" y="40" width="210" height="130" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="875" y="64" text-anchor="middle" font-weight="700">The page</text>
+<text x="875" y="88" text-anchor="middle">Overview · Entities</text>
+<text x="875" y="108" text-anchor="middle">Structure · Similar cases</text>
+<text x="875" y="128" text-anchor="middle">Outcome · Summary</text>
+<text x="875" y="152" text-anchor="middle" opacity=".7">all from my models</text>
+<rect x="430" y="300" width="200" height="64" rx="10" fill="#ff6f59" fill-opacity=".15" stroke="#ff6f59" stroke-width="1.5"/>
+<text x="530" y="326" text-anchor="middle" font-weight="700">Chat model</text><text x="530" y="346" text-anchor="middle" opacity=".8">phi4-mini (local) or Claude</text>
+<rect x="770" y="300" width="210" height="64" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="875" y="326" text-anchor="middle" font-weight="700">Answer</text><text x="875" y="346" text-anchor="middle" opacity=".7">in the Chat tab</text>
+<rect x="160" y="300" width="200" height="64" rx="10" fill="none" stroke="currentColor"/>
+<text x="260" y="326" text-anchor="middle" font-weight="600">Your question</text><text x="260" y="346" text-anchor="middle" opacity=".7">+ the best-matching sentences</text>
+<line x1="360" y1="332" x2="426" y2="332" stroke="currentColor" marker-end="url(#a4)"/>
+<line x1="630" y1="332" x2="766" y2="332" stroke="currentColor" marker-end="url(#a4)"/>
+<path d="M875 170 V 288 H 530 V 296" fill="none" stroke="currentColor" stroke-dasharray="4 4" marker-end="url(#a4)"/>
+<text x="700" y="282" text-anchor="middle" font-size="12" opacity=".75">the models' findings go along too</text>
+</g>
+</svg>
+<figcaption>Top row: my six models produce everything on the page. Bottom row: for questions, a chat model gets the question, the most relevant sentences of the judgment and the six models' findings, and writes the answer.</figcaption>
+</figure>
+
+<div class="two" style="margin-top:12px">
+<div>
+<h3>Why a separate chat model?</h3>
+<p>My base model learned one thing: continue legal text. It was never taught to follow instructions or answer questions. Asked a question, it just keeps writing more legal-sounding text. Teaching that skill needs a large set of question–answer examples and a much bigger model.</p>
+<p>So the chat part is borrowed, and only that part. <b>phi4-mini</b> runs free on the laptop through Ollama. <b>Claude</b> is faster and better but sends the judgment to Anthropic and costs a little per question. The page lets you switch.</p>
+<p><b>Why give it the models' findings:</b> a small chat model can miss things in a long judgment. Handing it the predicted outcome, the names and the ruling sentences makes its answers more accurate.</p>
+</div>
+<div>
+<h3>Checked on cases the models never trained on</h3>
+<div class="bars">
+<div class="bar"><span>Outcome via the page = model alone</span><i style="width:100%"></i><em>100/100</em></div>
+<div class="bar"><span>Statutes via the page = model alone</span><i style="width:100%"></i><em>100/100</em></div>
+<div class="bar"><span>Chat: who won</span><i style="width:100%"></i><em>100%</em></div>
+<div class="bar"><span>Chat: which judge</span><i style="width:100%"></i><em>100%</em></div>
+<div class="bar"><span>Chat: which counsel</span><i style="width:96%"></i><em>96%</em></div>
+<div class="bar"><span>Chat: main Act</span><i class="c" style="width:64%"></i><em>64%</em></div>
+</div>
+<p class="note">Chat: phi4-mini, 85 questions on 25 dev judgments, 94% correct overall; 11–18 seconds an answer. Similar-case search over the 1,023-case library: F1@7 0.321, matching the model's own dev score of 0.319. The Claude option has not been tested yet.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="limits">
+<div class="wrap two">
+<div>
+<h2>What it cannot do yet</h2>
+<p>These are small research models. They place mid-table on most leaderboards, and the assistant is a demonstration, not legal advice.</p>
+<div class="warn"><b>Summaries can mix up who decided what.</b> In one test, the summary said the High Court set aside an order when it was the Supreme Court that overturned the High Court.</div>
+<div class="warn"><b>Statutes come out as numbers.</b> The dataset gives statutes as IDs without names, so the page shows the Acts named in the text instead.</div>
+<div class="warn"><b>The case library needs the course data.</b> Similar-case search works only with the gated dataset, so someone who clones the code cannot use that part.</div>
+</div>
+<div>
+<h2>What comes next</h2>
+<p><b>Make the release public.</b> Permission from the dataset's lab is in hand. The licence goes into the model cards, then the repos and collection are switched to public.</p>
+<p><b>Test the Claude chat option</b> with the same 85-question check.</p>
+<p><b>Version 2:</b> a bigger base model trained on more data, then the six tasks trained again on top of it.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="words">
+<div class="wrap">
+<h2>Word list</h2>
+<div class="gloss">
+<p><b>Token.</b> A piece of text, a whole word or part of one. The model reads and writes tokens.</p>
+<p><b>Parameter.</b> One learned number inside the model. This model has 58.7 million.</p>
+<p><b>Pretraining.</b> The first, expensive lesson: guess the next token on huge amounts of text.</p>
+<p><b>Fine-tuning.</b> A short extra lesson that teaches the pretrained model one task.</p>
+<p><b>Transformer.</b> The model design behind GPT, Llama and Claude: blocks of attention and feed-forward layers.</p>
+<p><b>Attention.</b> How each token gathers information from other tokens.</p>
+<p><b>Causal / bidirectional.</b> Looking only backwards (for writing) or both ways (for understanding).</p>
+<p><b>Head.</b> The small task-specific layer placed on top of the base model.</p>
+<p><b>Perplexity.</b> How unsure the model is about the next token. Lower is better.</p>
+<p><b>F1.</b> A score from 0 to 1 that balances "found everything" with "found nothing wrong".</p>
+<p><b>BERTScore.</b> How close in meaning a written text is to a reference, from 0 to 1.</p>
+<p><b>BM25.</b> Classic keyword search: scores documents by shared rare words.</p>
+<p><b>Dev set.</b> Examples held back from training, used to pick settings honestly.</p>
+<p><b>Distillation.</b> Training a small model to copy a bigger model's answers.</p>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>Code: <a href="https://github.com/akashiitkanpur/cs781-capstone-workspace">github.com/akashiitkanpur/cs781-capstone-workspace</a> and <a href="https://github.com/akashiitkanpur/cs781-capstone">cs781-capstone</a>. Models: <a href="https://huggingface.co/akashiitkanpur">huggingface.co/akashiitkanpur</a>. Course data: Exploration Lab, CS-781 Capstone dataset. All numbers on this page come from the project's own run logs and the official leaderboard.</p>
+</div>
+</footer>
+
+<script>
+{
+const L=[
+ {t:"Training data",s:"200M tokens · 4 sources",id:"data",what:"Judgments from the Supreme Court, High Courts and Tribunals, plus Acts. 200 million tokens in a fixed mix, from the course's official dataset only.",why:"the rules allowed only official data, and the test prompts came from all four sources, so the model had to see all four."},
+ {t:"Tokenizer",s:"own byte-level BPE · 32,768 pieces",id:"tok",what:"Cuts text into pieces (tokens) and numbers them. Trained on legal text, so common legal words stay whole. About 1.2 tokens per word.",why:"no pretrained parts were allowed, and a legal tokenizer keeps words like 'appellant' as one piece."},
+ {t:"The base model",s:"10 blocks · 576 wide · 58.7M",id:"model",what:"A stack of 10 identical transformer blocks. It reads a piece of legal text and guesses the next word piece, again and again. That simple game, played on 200M tokens, is how it learns the language.",why:"the competition rule was \"design and train your own model, 50M to 300M parameters, no pretrained weights\". Everything else is built on this one model."},
+ {t:"Adapting",s:"bidirectional · LoRMA+, LoRA, adapters…",id:"adapt",what:"The base model is switched from writing (looking back only) to reading (looking both ways). Then a small task head is added and trained, often changing under 1% of the weights.",why:"learning the language once and reusing it is far cheaper than training six models from zero."},
+ {t:"Six legal tasks",s:"names · roles · outcome · law · summary · search",id:"tasks",what:"Each task gets its own way of handling long judgments and its own output: labels on words, labels on sentences, yes/no, 100 yes/nos, written text or a ranking.",why:"these six jobs together cover what a lawyer does first with a new judgment: who, what happened, what was decided, under which law, and which earlier cases matter."},
+ {t:"Release",s:"Hugging Face · Llama format · browser demo",id:"release",what:"The base model converted to the standard Llama format, six task models with one shared code file, and a demo that runs inside the browser.",why:"a model is only useful if others can load it with a few lines of standard code."},
+ {t:"Legal assistant",s:"one page · six models · chat",id:"assist",what:"A local web page: give it a judgment and it shows the outcome, summary, ruling, names, structure and similar cases, then answers questions with a chat model.",why:"it turns six separate research models into one tool a person can actually use."}
+];
+const g=document.getElementById('layers'),H=62,G=17;
+g.innerHTML=L.map((l,i)=>{const y=8+i*(H+G);return `<g class="l" tabindex="0" role="button" data-i="${i}" aria-label="Layer ${i+1}: ${l.t}"><rect x="8" y="${y}" width="504" height="${H}" rx="10"/><text x="28" y="${y+27}">${i+1} · ${l.t}</text><text class="s" x="28" y="${y+47}">${l.s}</text></g>`+(i<L.length-1?`<line class="arr" x1="260" y1="${y+H+2}" x2="260" y2="${y+H+G-4}" stroke-width="2" marker-end="url(#ah)"/>`:'')}).join('');
+const pick=i=>{const l=L[i];g.querySelectorAll('g.l').forEach(e=>e.classList.toggle('on',+e.dataset.i===i));
+ document.getElementById('pnum').textContent=`Layer ${i+1} of 7`;document.getElementById('ptitle').textContent=l.t;
+ document.getElementById('pwhat').textContent=l.what;const w=document.getElementById('pwhy');w.innerHTML='<b>Why:</b> ';w.append(l.why);
+ const a=document.getElementById('plink');a.href='#'+l.id;};
+g.addEventListener('click',e=>{const t=e.target.closest('g.l');if(t)pick(+t.dataset.i)});
+g.addEventListener('keydown',e=>{const t=e.target.closest('g.l');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+t.dataset.i)}});
+pick(2);
+
+const S=[["Structure (P3)",30],["Outcome (P4)",72],["Statutes (P5)",114],["Entities (P2)",156],["Similar cases (P7)",198],["Summary (P6)",240]];
+document.getElementById('six').innerHTML=S.map(([n,y])=>`<rect x="330" y="${y-4}" width="220" height="34" rx="8" fill="#00463c" fill-opacity=".12" stroke="#00695a"/><text x="440" y="${y+18}" text-anchor="middle">${n}</text><path d="M150 142 C 240 142, 240 ${y+13}, 326 ${y+13}" fill="none" stroke="currentColor" opacity=".55" marker-end="url(#a4)"/><line x1="550" y1="${y+13}" x2="766" y2="${Math.min(160,Math.max(50,y+13))}" stroke="currentColor" opacity=".35"/>`).join('');
+
+const R=[["Text generation (P1)","BERTScore 0.836",29,141],["Named entities (P2)","Strict macro-F1 0.500",80,131],["Rhetorical roles (P3)","Macro-F1 0.446",98,129],["Judgment prediction (P4)","Macro-F1 0.743",54,130],["Statutes (P5)","Macro-F1 0.394",45,129],["Summarisation (P6)","BERTScore 0.843",53,124],["Prior-case retrieval (P7)","Micro-F1@7 0.304",101,130]];
+document.getElementById('res').innerHTML=R.map(([t,s,r,n])=>{const p=(r-1)/(n-1)*100;return `<tr><td>${t}</td><td class="n">${s}</td><td class="n">${r} / ${n}</td><td>Top ${Math.round(r/n*100)}%<span class="rank"><i style="left:calc(${p.toFixed(1)}% - 2px)"></i></span></td></tr>`}).join('');
+}
+</script>
+</body>
+</html>
