@@ -76,6 +76,8 @@ python build_library.py   # once, ~30 min on CPU: the similar-case library (need
 python app.py             # open http://127.0.0.1:7861
 ```
 
+On Windows, after setup, double-click `legal_assistant/Start Legal Assistant.bat` instead.
+
 Checked on dev data it was not trained on:
 
 | Check | Result |

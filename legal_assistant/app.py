@@ -260,4 +260,4 @@ with gr.Blocks(title="Indian Legal Assistant") as demo:
 
 if __name__ == "__main__":
     hub.load_all()                                                           # load the six models before the first click
-    demo.queue().launch(server_name="127.0.0.1", server_port=int(os.environ.get("PORT", 7861)), inbrowser=False)
+    demo.queue().launch(server_name="127.0.0.1", server_port=int(os.environ.get("PORT", 7861)), inbrowser=os.environ.get("OPEN_BROWSER") == "1")

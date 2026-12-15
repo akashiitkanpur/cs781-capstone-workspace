@@ -24,6 +24,10 @@ python build_library.py      # once: encodes the 1,023-case dev pool for similar
 python app.py                # then open http://127.0.0.1:7861
 ```
 
+After setup, you can instead double-click **`Start Legal Assistant.bat`**: it starts the app and opens the
+page in your browser when the models are loaded. If the app is already running, it just opens the page.
+Keep its window open while you use the app; close it to stop.
+
 - The case library is built from the gated course dataset (`Exploration-Lab/CS-781-Capstone`), so it is
   saved in `data/`, which git ignores. `build_library.py` expects the Phase 7 data at
   `experiments/cs781_phase7/data/Phase_7_PCR/` (or pass `--pool path\to\candidates.json`).
