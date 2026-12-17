@@ -1,5 +1,4 @@
 ---
-# TODO before uploading: set the licence once the course / Exploration Lab confirms the weights may be shared.
 license: other
 language:
 - en
@@ -107,6 +106,10 @@ The model was trained with custom PyTorch code and converted to the Hugging Face
 renaming the weights and splitting the fused QKV projection. The conversion was checked against the
 original code: identical token ids on 708 dev texts plus edge cases, identical logits (max abs
 difference 0.0), identical validation loss and identical greedy generations.
+
+## Licence
+
+These weights are shared with the permission of Exploration Lab, whose [CS-781 Capstone dataset](https://huggingface.co/datasets/Exploration-Lab/CS-781-Capstone) they were trained on. No open-source licence has been chosen yet: for uses beyond research and teaching, or before redistributing the weights, please ask the author first through the Community tab.
 
 ## Links
 

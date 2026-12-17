@@ -1,5 +1,4 @@
 ---
-# TODO before making public: set the licence once the course / Exploration Lab confirms the weights may be shared.
 license: other
 language:
 - en
@@ -102,6 +101,10 @@ on CPU.
 - **Sentence splitting is up to you.** Results depend on splitting sentences the way the training data
   did.
 - **Not legal advice.**
+
+## Licence
+
+These weights are shared with the permission of Exploration Lab, whose [CS-781 Capstone dataset](https://huggingface.co/datasets/Exploration-Lab/CS-781-Capstone) they were trained on. No open-source licence has been chosen yet: for uses beyond research and teaching, or before redistributing the weights, please ask the author first through the Community tab.
 
 ## Links
 

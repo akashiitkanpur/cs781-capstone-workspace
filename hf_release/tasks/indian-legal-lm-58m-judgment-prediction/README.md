@@ -1,5 +1,4 @@
 ---
-# TODO before making public: set the licence once the course / Exploration Lab confirms the weights may be shared.
 license: other
 language:
 - en
@@ -92,6 +91,10 @@ ran in fp16 on a T4 and this check ran in fp32 on CPU, so probabilities differ o
 - **Bias.** The model reflects patterns, including biases, in past Supreme Court outcomes.
 - **No explanations.** The competition also asked for explanations, which were not scored, and this model
   produces none.
+
+## Licence
+
+These weights are shared with the permission of Exploration Lab, whose [CS-781 Capstone dataset](https://huggingface.co/datasets/Exploration-Lab/CS-781-Capstone) they were trained on. No open-source licence has been chosen yet: for uses beyond research and teaching, or before redistributing the weights, please ask the author first through the Community tab.
 
 ## Links
 

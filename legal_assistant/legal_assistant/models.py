@@ -1,6 +1,6 @@
 """Load the six released task models once and keep them in memory.
 
-Models come from the private Hugging Face repos (the local login is used; after the first download they
+Models come from the public Hugging Face repos (after the first download they
 load from the Hugging Face cache, offline). Set LEGAL_LM_LOCAL=<folder with the repo folders> to load
 from local copies instead, e.g. ...\\CS781_Capstone\\hf_release\\tasks.
 """

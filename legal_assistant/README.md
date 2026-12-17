@@ -13,7 +13,7 @@ A local web app that analyses an Indian court judgment with the six task models 
 | Summary | `indian-legal-lm-58m-summarization` (Phase 6) | A short abstractive summary (2–3 minutes on a CPU) |
 | Chat | phi4-mini via Ollama (local, free) **or** Claude (Anthropic API) | Answers questions using the judgment and the report |
 
-The repos are private for now: you need to be logged in to Hugging Face as their owner (`hf auth login`).
+The model repos are public, so no Hugging Face login is needed.
 Everything except Claude chat runs on your own computer.
 
 ## Setup

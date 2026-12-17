@@ -8,7 +8,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
 
 MODEL_ID = os.environ.get("MODEL_ID", "akashiitkanpur/indian-legal-lm-58m")
-HF_TOKEN = os.environ.get("HF_TOKEN")          # only needed while the model repo is private
+HF_TOKEN = os.environ.get("HF_TOKEN")          # optional: the model repo is public
 CONTEXT = 1024
 
 torch.set_num_threads(max(1, os.cpu_count() or 1))

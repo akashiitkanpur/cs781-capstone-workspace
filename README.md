@@ -48,7 +48,7 @@ Training data mix: Supreme Court 30%, High Courts 40%, Tribunals 22.5%, Acts 7.5
 ## Released models
 
 Hugging Face account [`akashiitkanpur`](https://huggingface.co/akashiitkanpur), collection
-**Indian Legal LM 58M**. *The repositories are private for now and will be made public soon.*
+**Indian Legal LM 58M**. All of them are public; each model card has a note on the terms of use.
 
 | Repository | What it does |
 |---|---|

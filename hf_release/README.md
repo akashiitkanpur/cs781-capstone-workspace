@@ -4,7 +4,7 @@ The Phase 1 MHA decoder (`decoder_mha_v1`, 58.7M parameters), released as a stan
 
 | What | Where |
 |---|---|
-| Model (private until the licence is settled) | https://huggingface.co/akashiitkanpur/indian-legal-lm-58m |
+| Model (public) | https://huggingface.co/akashiitkanpur/indian-legal-lm-58m |
 | In-browser demo (static Space) | https://huggingface.co/spaces/akashiitkanpur/indian-legal-lm-58m-demo |
 
 ## Folders
@@ -33,12 +33,12 @@ backbone runs bidirectionally, so these are not standard Llama models. They all 
 
 | Phase | Repo | Status |
 |---|---|---|
-| 4 Judgment prediction | [`indian-legal-lm-58m-judgment-prediction`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-judgment-prediction) | Uploaded (private). Dev check: 2,511 cases, max probability difference 0.0012, Macro-F1 0.7403 = original |
-| 2 Named entities | [`indian-legal-lm-58m-ner`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-ner) | Uploaded (private). Tokens and offsets identical on all 105 documents; dev spans 1,127 / 1,127 identical, strict Macro-F1 0.5007 = original |
-| 3 Rhetorical roles | [`indian-legal-lm-58m-rhetorical-roles`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-rhetorical-roles) | Uploaded (private). Dev check: 2,142 sentences, 99.9% same label, Macro-F1 0.4363 vs 0.4359 |
-| 7 Prior case retrieval | [`indian-legal-lm-58m-prior-case-retrieval`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-prior-case-retrieval) | Uploaded (private). Tokens identical on all 1,141 dev cases; scores within 0.0005; dev F1@7 0.3191 (maxsim + BM25) = original |
-| 5 Statute identification (MLA) | [`indian-legal-lm-58m-statute-identification`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-statute-identification) | Uploaded (private). 1,000 dev cases: tokens identical, probability diff ≤ 0.002, 1 of 100,000 decisions differs, Macro-F1 0.4082 = original |
-| 6 Summarisation (MLA) | [`indian-legal-lm-58m-summarization`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-summarization) | Uploaded (private). 50 dev judgments: input preparation identical, 29/50 summaries identical (ROUGE-L 0.963 between the rest), ROUGE-1 0.4217 vs 0.4204 |
+| 4 Judgment prediction | [`indian-legal-lm-58m-judgment-prediction`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-judgment-prediction) | Uploaded, public. Dev check: 2,511 cases, max probability difference 0.0012, Macro-F1 0.7403 = original |
+| 2 Named entities | [`indian-legal-lm-58m-ner`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-ner) | Uploaded, public. Tokens and offsets identical on all 105 documents; dev spans 1,127 / 1,127 identical, strict Macro-F1 0.5007 = original |
+| 3 Rhetorical roles | [`indian-legal-lm-58m-rhetorical-roles`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-rhetorical-roles) | Uploaded, public. Dev check: 2,142 sentences, 99.9% same label, Macro-F1 0.4363 vs 0.4359 |
+| 7 Prior case retrieval | [`indian-legal-lm-58m-prior-case-retrieval`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-prior-case-retrieval) | Uploaded, public. Tokens identical on all 1,141 dev cases; scores within 0.0005; dev F1@7 0.3191 (maxsim + BM25) = original |
+| 5 Statute identification (MLA) | [`indian-legal-lm-58m-statute-identification`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-statute-identification) | Uploaded, public. 1,000 dev cases: tokens identical, probability diff ≤ 0.002, 1 of 100,000 decisions differs, Macro-F1 0.4082 = original |
+| 6 Summarisation (MLA) | [`indian-legal-lm-58m-summarization`](https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-summarization) | Uploaded, public. 50 dev judgments: input preparation identical, 29/50 summaries identical (ROUGE-L 0.963 between the rest), ROUGE-1 0.4217 vs 0.4204 |
 
 Phases 5 and 6 use the Phase 1 MLA decoder (multi-head latent attention), which has no Hub repo of its
 own; its weights are inside these two repos. Phase 5 trained only the top 4 blocks. Phase 6 keeps its

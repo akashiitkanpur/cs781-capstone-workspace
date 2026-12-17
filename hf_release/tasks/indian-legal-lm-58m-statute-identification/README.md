@@ -1,5 +1,4 @@
 ---
-# TODO before making public: set the licence once the course / Exploration Lab confirms the weights may be shared.
 license: other
 language:
 - en
@@ -93,6 +92,10 @@ This repo was checked against the original training run, on 1,000 dev cases spre
 - **Only part of each case is read.** At most 8 × 512 tokens from at most 24,000 characters.
 - **Fixed label set.** It knows only the 100 statute IDs of the competition data.
 - **Not legal advice.**
+
+## Licence
+
+These weights are shared with the permission of Exploration Lab, whose [CS-781 Capstone dataset](https://huggingface.co/datasets/Exploration-Lab/CS-781-Capstone) they were trained on. No open-source licence has been chosen yet: for uses beyond research and teaching, or before redistributing the weights, please ask the author first through the Community tab.
 
 ## Links
 

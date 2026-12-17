@@ -6,15 +6,15 @@
 |---|---|---|
 | All project files | `G:\My Drive\CS781_Capstone` (Google Drive for desktop must be running) | You |
 | Legal assistant | `CS781_Capstone\legal_assistant\Start Legal Assistant.bat` → opens http://127.0.0.1:7861 | Your laptop only |
-| Base-model demo (Space) | https://huggingface.co/spaces/akashiitkanpur/indian-legal-lm-58m-demo | You, logged in (private) |
-| All 7 models (Collection) | https://huggingface.co/collections/akashiitkanpur/indian-legal-lm-58m-6b1d78757e2c851c14c1f330 | You, logged in (private) |
+| Base-model demo (Space) | https://huggingface.co/spaces/akashiitkanpur/indian-legal-lm-58m-demo | Anyone |
+| All 7 models (Collection) | https://huggingface.co/collections/akashiitkanpur/indian-legal-lm-58m-6b1d78757e2c851c14c1f330 | Anyone |
 | Project overview | https://github.com/akashiitkanpur/cs781-capstone-workspace | Anyone |
 | Course code, all 7 phases | https://github.com/akashiitkanpur/cs781-capstone | Anyone |
 | Explainer page | https://claude.ai/artifact/7kxNFozWZXcL99smDxzybh | You (share it from its page) |
 | Final report | `CS781_Capstone\final_submission\CS781-CP-Akash-Kumar-261110008-report.pdf` | You |
 | Screenshots | `CS781_Capstone\docs\` | Anyone, via GitHub |
 
-**On someone else's computer:** GitHub works. The Hugging Face links show 404 until the repos are made public. The assistant runs only on your laptop, so do live demos from your laptop.
+**On someone else's computer:** GitHub, the Hugging Face models, the demo Space and the Collection all open for anyone. The assistant runs only on your laptop, so do live demos from your laptop.
 
 ## 2. Getting ready from a fresh start (about 10 minutes)
 
@@ -23,7 +23,7 @@
    - Pick **"Dev judgment 2"**, tick **"Write a summary"**, click **Analyse**. The summary takes about 3 minutes.
    - In **Chat**, click **"What did the court decide, and why?"** The first answer takes about a minute while phi4-mini loads; after that, 10–30 seconds.
 3. **Open browser tabs in this order:** GitHub README → explainer page → Hugging Face Space → Collection → assistant.
-4. **Log in to Hugging Face** in that browser, or the Space and Collection show 404.
+4. **No Hugging Face login needed:** the models, Space and Collection are public.
 5. **Tidy the screen:** close other tabs and apps, turn on Do Not Disturb (Focus), set browser zoom to 110–125%, press **F11** for full screen.
 6. **Recorder:** **Win + Shift + R** (Snipping Tool) records the screen with your microphone. Trim in **Clipchamp** (comes with Windows 11). Use a headset or earphone mic in a quiet room.
 
@@ -86,4 +86,4 @@ Record one scene at a time and join them in Clipchamp. Cut the waiting parts.
 - Practise each scene once before recording it.
 - If you stumble, pause two seconds and say the sentence again; cut the mistake later.
 
-**Before posting:** Scenes 4 and 7 show Hugging Face pages that are still private. The video is fine to post, but links to them will 404 until the repos are public.
+**Before posting:** all the Hugging Face pages are public, so put the Space, Collection and GitHub links in the video description.
